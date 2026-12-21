@@ -9,6 +9,7 @@
   --card: #FBF9F5;
   --card-foreground: #161513;
   --destructive: #DC3A2D;
+  --destructive-foreground: #FFFFFF;
   --foreground: #161513;
   --input: #E7E2D9;
   --muted: #F0ECE5;
@@ -41,6 +42,7 @@
   --card: #17171A;
   --card-foreground: #EDEAE4;
   --destructive: #F26C64;
+  --destructive-foreground: #161513;
   --foreground: #EDEAE4;
   --input: #2C2C33;
   --muted: #232327;

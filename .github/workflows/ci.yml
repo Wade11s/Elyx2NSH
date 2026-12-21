@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install the Elyx CLI
+        run: npm install --global @elyx-design/cli
+
+      - name: Install nsh
+        uses: native-shell/setup-nsh@v1
+
+      - name: Versions
+        run: |
+          node --version
+          elyx --version
+          nsh --version
+
+      - name: Design contract
+        run: npm run elyx2nsh:check
+
+      - name: Middleware tests
+        run: npm test
+
+      - name: NSH app
+        working-directory: app
+        run: |
+          nsh check
+          nsh build
+          nsh test
+
+      # The Rust app (`app-rs`) and the visual baselines are exercised by
+      # scripts/verify.sh on a developer machine: the platform crates need
+      # system libraries, and a baseline PNG only verifies on the machine
+      # that captured it.

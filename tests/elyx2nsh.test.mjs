@@ -398,3 +398,37 @@ test("a context value the contract does not declare is a policy error", () => {
   assert.equal(code, 2, out);
   assert.match(out, /context brand=acme is not declared \(default\)/);
 });
+
+/* ---------------------------------------------------------------- install and docs */
+
+test("init works when a boolean flag is followed by a bare token", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "init-fixture-"));
+  const first = run(["init"], dir);
+  assert.equal(first.code, 0, first.out);
+  // `--force true` used to be parsed as a value, so force read false.
+  const second = run(["init", "--force", "true"], dir);
+  assert.equal(second.code, 0, second.out);
+  assert.match(second.out, /design\s+/);
+  const third = run(["init"], dir);
+  assert.equal(third.code, 2, third.out);
+  assert.match(third.out, /already exists; pass --force/);
+});
+
+test("the generated doc has no dead effect section", () => {
+  const doc = read(ROOT, "design/generated/DESIGN.generated.md");
+  assert.ok(!doc.includes("Controlled"), "the removed tier stays removed");
+  assert.match(doc, /### Shader or composition/);
+  assert.match(doc, /### Forbidden/);
+});
+
+test("baselines from another platform are not verified", () => {
+  const dir = fixture((d) => {
+    const file = path.join(d, "design/baselines/baselines.json");
+    const index = JSON.parse(fs.readFileSync(file, "utf8"));
+    index.platform = "plan9";
+    fs.writeFileSync(file, `${JSON.stringify(index, null, 2)}\n`);
+  });
+  const { code, out } = run(["baseline", "--verify"], dir);
+  assert.equal(code, 0, out);
+  assert.match(out, /captured on plan9; nothing to verify/);
+});

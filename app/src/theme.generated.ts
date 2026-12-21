@@ -11,6 +11,7 @@ export const theme = {
     "card": { light: "#FBF9F5", dark: "#17171A" },
     "card-foreground": { light: "#161513", dark: "#EDEAE4" },
     "destructive": { light: "#DC3A2D", dark: "#F26C64" },
+    "destructive-foreground": { light: "#FFFFFF", dark: "#161513" },
     "foreground": { light: "#161513", dark: "#EDEAE4" },
     "input": { light: "#E7E2D9", dark: "#2C2C33" },
     "muted": { light: "#F0ECE5", dark: "#232327" },

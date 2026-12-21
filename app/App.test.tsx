@@ -13,6 +13,7 @@ test("the running app uses the Elyx token values", async () => {
   expect(app.viewStyle("id:primary")?.backgroundColor).toBe(rgba(theme.colors.primary.light));
   expect(app.viewStyle("id:secondary")?.backgroundColor).toBe(rgba(theme.colors.secondary.light));
   expect(app.viewStyle("id:danger")?.backgroundColor).toBe(rgba(theme.colors.destructive.light));
+  expect(app.spanStyle("text:Delete").color).toBe(rgba(theme.colors["destructive-foreground"].light));
 
   // Radius tokens reach the platform as numbers, not strings.
   expect(app.viewStyle("id:primary")?.cornerRadii?.[0]).toBe(theme.radius.base);
@@ -29,6 +30,7 @@ test("the dark appearance uses the Elyx dark values", async () => {
   expect(app.viewStyle("id:home-root")?.backgroundColor).toBe(rgba(theme.colors.background.dark));
   expect(app.viewStyle("id:card")?.backgroundColor).toBe(rgba(theme.colors.card.dark));
   expect(app.viewStyle("id:danger")?.backgroundColor).toBe(rgba(theme.colors.destructive.dark));
+  expect(app.spanStyle("text:Delete").color).toBe(rgba(theme.colors["destructive-foreground"].dark));
   expect(app.spanStyle("text:Design system").color).toBe(rgba(theme.colors.foreground.dark));
 });
 

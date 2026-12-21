@@ -11,6 +11,7 @@ pub mod light {
     pub const CARD: u32 = 0xFBF9F5FF;
     pub const CARD_FOREGROUND: u32 = 0x161513FF;
     pub const DESTRUCTIVE: u32 = 0xDC3A2DFF;
+    pub const DESTRUCTIVE_FOREGROUND: u32 = 0xFFFFFFFF;
     pub const FOREGROUND: u32 = 0x161513FF;
     pub const INPUT: u32 = 0xE7E2D9FF;
     pub const MUTED: u32 = 0xF0ECE5FF;
@@ -33,6 +34,7 @@ pub mod dark {
     pub const CARD: u32 = 0x17171AFF;
     pub const CARD_FOREGROUND: u32 = 0xEDEAE4FF;
     pub const DESTRUCTIVE: u32 = 0xF26C64FF;
+    pub const DESTRUCTIVE_FOREGROUND: u32 = 0x161513FF;
     pub const FOREGROUND: u32 = 0xEDEAE4FF;
     pub const INPUT: u32 = 0x2C2C33FF;
     pub const MUTED: u32 = 0x232327FF;

@@ -66,6 +66,6 @@ danger = frame : base {
 
   label {
     contents: "Delete",
-    fill[0].color: colors.colors.primaryForeground
+    fill[0].color: colors.colors.destructiveForeground
   }
 }

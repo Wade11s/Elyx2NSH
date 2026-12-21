@@ -31,7 +31,7 @@ export function Button(props: ButtonProps) {
   if (props.intent === "danger") {
     return (
       <View testID={props.testID} class="h-10 flex-row items-center justify-center gap-2 rounded-(--radius) bg-destructive px-4">
-        <Text class="text-sm font-semibold text-primary-foreground">{props.label}</Text>
+        <Text class="text-sm font-semibold text-destructive-foreground">{props.label}</Text>
       </View>
     );
   }

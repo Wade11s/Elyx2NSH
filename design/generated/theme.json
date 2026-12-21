@@ -14,7 +14,7 @@
       "tokens/font.elyx",
       "tokens/type.elyx"
     ],
-    "hash": "5f4b8a629d16ad8c0dd0c2c671f97566502ae9802a23822dbbb8e2343e5cd1c5"
+    "hash": "73e11984f66205715660ae02f5ac5f11ffaf69300063aa438fcfe8a8ad49f0b0"
   },
   "colors": {
     "background": {
@@ -76,6 +76,10 @@
     "destructive": {
       "light": "#DC3A2D",
       "dark": "#F26C64"
+    },
+    "destructive-foreground": {
+      "light": "#FFFFFF",
+      "dark": "#161513"
     },
     "border": {
       "light": "#E7E2D9",
@@ -153,7 +157,6 @@
       "filter.type .blur",
       "filter.type .background-blur",
       "filter.type .color-controls",
-      "mix-blend-mode",
       "opacity",
       "corner-smoothing",
       "transition",

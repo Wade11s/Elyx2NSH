@@ -44,18 +44,28 @@ const DEFAULT_ROOT = process.env.DESIGN_ROOT ? path.resolve(process.env.DESIGN_R
 
 /* ------------------------------------------------------------------ args */
 
+/** Flags that never take a value. Anything else may be written `--name value` or `--name=value`. */
+const BOOLEAN_FLAGS = new Set(["strict", "json", "all", "verify", "quiet", "force", "scripts", "help", "version"]);
+
 function parseArgs(argv) {
   const args = { _: [], flags: new Set(), values: new Map() };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
-    if (a.startsWith("--")) {
-      const eq = a.indexOf("=");
-      if (eq > 0) args.values.set(a.slice(2, eq), a.slice(eq + 1));
-      else if (i + 1 < argv.length && !argv[i + 1].startsWith("--") && a !== "--strict" && a !== "--json" && a !== "--all" && a !== "--verify" && a !== "--quiet") {
-        args.values.set(a.slice(2), argv[i + 1]);
-        i += 1;
-      } else args.flags.add(a.slice(2));
-    } else args._.push(a);
+    if (!a.startsWith("--")) {
+      args._.push(a);
+      continue;
+    }
+    const eq = a.indexOf("=");
+    if (eq > 0) {
+      args.values.set(a.slice(2, eq), a.slice(eq + 1));
+      continue;
+    }
+    const name = a.slice(2);
+    if (BOOLEAN_FLAGS.has(name)) args.flags.add(name);
+    else if (i + 1 < argv.length && !argv[i + 1].startsWith("--")) {
+      args.values.set(name, argv[i + 1]);
+      i += 1;
+    } else args.flags.add(name);
   }
   return args;
 }
@@ -560,10 +570,6 @@ ${Object.entries(analysis?.artifacts.contexts.used ?? {})
 ### Allowed
 
 ${list(ir.effects.allowed)}
-
-### Controlled — needs a note in the PR and a real-device check
-
-${list(ir.effects.controlled)}
 
 ### Style-only — available through \`style\`, not classes
 
@@ -1207,6 +1213,10 @@ function cmdBaseline(planned, args) {
 
   if (args.flags.has("verify")) {
     const index = readJson(indexFile, EXIT.ENV);
+    if (index.platform && index.platform !== process.platform) {
+      console.log(`baselines were captured on ${index.platform}; nothing to verify on ${process.platform}`);
+      return EXIT.OK;
+    }
     const tmp = path.join(root, ".design-cache", "verify");
     fs.mkdirSync(tmp, { recursive: true });
     const mismatches = [];

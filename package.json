@@ -1,7 +1,6 @@
 {
   "name": "elyx2nsh",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "Elyx design tokens -> NSH theme: a compile-time contract generator, its checks, and the agent skill that runs it.",
   "scripts": {
@@ -28,7 +27,8 @@
     "design/AGENTS.md",
     "README.md",
     "app/src/ui/",
-    "app/src/Styles.tsx"
+    "app/src/Styles.tsx",
+    "LICENSE"
   ],
   "keywords": [
     "elyx",
@@ -36,5 +36,17 @@
     "design-tokens",
     "design-system",
     "agent"
-  ]
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Wade11s/Elyx2NSH.git"
+  },
+  "homepage": "https://github.com/Wade11s/Elyx2NSH",
+  "bugs": {
+    "url": "https://github.com/Wade11s/Elyx2NSH/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }

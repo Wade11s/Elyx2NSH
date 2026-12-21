@@ -30,7 +30,7 @@ const counts = {
 
 /* Coverage families: weight, how much the middleware automates today, note. */
 const FAMILIES = [
-  ["颜色 token 值", 12, 1, "18 个角色，light + dark，逐字节校验"],
+  ["颜色 token 值", 12, 1, `${counts.colors} 个角色，light + dark，逐字节校验`],
   ["数值 token（radius / space）", 10, 1, "3 个圆角、8 个 Tailwind 步进，越界即 exit 2"],
   ["字符串 token（字体族）", 5, 1, "font-sans / font-mono，进 theme 与 Rust 常量"],
   ["appearance 上下文", 8, 1, "dark 覆盖经 `@context(appearance=\"dark\")` 读入"],

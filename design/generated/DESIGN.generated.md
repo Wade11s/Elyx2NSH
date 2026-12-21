@@ -17,6 +17,7 @@ Read this before designing a screen or implementing one.
 | `card` | `#FBF9F5` | `#17171A` |
 | `card-foreground` | `#161513` | `#EDEAE4` |
 | `destructive` | `#DC3A2D` | `#F26C64` |
+| `destructive-foreground` | `#FFFFFF` | `#161513` |
 | `foreground` | `#161513` | `#EDEAE4` |
 | `input` | `#E7E2D9` | `#2C2C33` |
 | `muted` | `#F0ECE5` | `#232327` |
@@ -122,16 +123,11 @@ Shadow presets: `card` (y 6, blur 18, shadow).
 - filter.type .blur
 - filter.type .background-blur
 - filter.type .color-controls
-- mix-blend-mode
 - opacity
 - corner-smoothing
 - transition
 - spring
 - layout-animation
-
-### Controlled — needs a note in the PR and a real-device check
-
-- (none)
 
 ### Style-only — available through `style`, not classes
 
