@@ -227,15 +227,19 @@ test("a forbidden effect in the design source is a policy error", () => {
 /* ---------------------------------------------------------------- v4: baselines */
 
 test("a baseline verifies while the design has not changed", () => {
+  const index = JSON.parse(read(ROOT, "design/baselines/baselines.json"));
+  const sameOs = !index.platform || index.platform === process.platform;
   const { code, out } = run(["baseline", "--verify"]);
   assert.equal(code, 0, out);
-  assert.match(out, /0 changed/);
+  // A render only reproduces on the machine that made it, so elsewhere it skips.
+  assert.match(out, sameOs ? /0 changed/ : /nothing to verify on/);
 });
 
 test("a changed baseline is reported as drift", () => {
   const dir = fixture();
   const indexFile = path.join(dir, "design/baselines/baselines.json");
   const index = JSON.parse(fs.readFileSync(indexFile, "utf8"));
+  index.platform = process.platform; // pretend this machine captured them
   index.baselines.Home.sha256 = "0".repeat(64);
   fs.writeFileSync(indexFile, `${JSON.stringify(index, null, 2)}\n`);
   const { code, out } = run(["baseline", "--verify"], dir);
