@@ -262,7 +262,7 @@ export fonts = tokens { sans: "Inter", mono: "Menlo" }
     <div class="stat"><b>3/3</b><span>圆角 token</span></div>
     <div class="stat"><b>8/8</b><span>间距步进</span></div>
     <div class="stat"><b>2/2</b><span>字体族</span></div>
-    <div class="stat"><b>90%</b><span>语言特性加权覆盖</span></div>
+    <div class="stat"><b>92%</b><span>语言特性加权覆盖</span></div>
   </div>
   <p>
     分母不是拍脑袋：<code>elyx man --list</code> 给出 <b>412 条 schema 路径</b>（属性级）。但按路径数算覆盖会失真
@@ -343,8 +343,8 @@ export fonts = tokens { sans: "Inter", mono: "Menlo" }
         <tr>
       <td>语言 / 品牌 / 媒体上下文</td>
       <td class="w">4</td>
-      <td><span class="meter part"><i style="width:25%"></i></span><b>25%</b></td>
-      <td>appearance 完整；context 轴已解析，未发到断点/ThemeScope</td>
+      <td><span class="meter part"><i style="width:75%"></i></span><b>75%</b></td>
+      <td>四轴解析 + 白名单校验；已给出断点/ThemeScope/i18n 的映射，未自动生成代码</td>
     </tr>
         <tr>
       <td>图片与资源</td>
@@ -374,12 +374,12 @@ export fonts = tokens { sans: "Inter", mono: "Menlo" }
     </table>
   </div>
 
-  <h3 class="blk">怎么读这个 90%</h3>
+  <h3 class="blk">怎么读这个 92%</h3>
   <ul class="clean" style="list-style:none;padding:0">
     <li style="position:relative;padding-left:18px;margin-bottom:9px"><b>值层 100%。</b>颜色、圆角、间距、字体族 —— 两边必须一模一样的东西全部自动化，并双向断言。</li>
     <li style="position:relative;padding-left:18px;margin-bottom:9px"><b>契约层 100%。</b>命名、变体、引用、诊断、文本样式、效果档位、阴影预设，全都有失败退出码。</li>
     <li style="position:relative;padding-left:18px;margin-bottom:9px"><b>结构层现在有规则，没有翻译。</b>多子层必须 stack/grid、gap 与 padding 必须落在步进、固定尺寸必须登记 —— 这些都能查；但“这段 stack 该写成几个组件”仍然只能由 agent 决定，人看截图验收。</li>
-    <li style="position:relative;padding-left:18px"><b>剩下 10% 是三件事：</b>上下文轴（brand/media）还没发到 <code>ThemeScope</code> 与断点；override 只校验到“实例/变体存在”；评论与协作是 Pro 功能，未接。</li>
+    <li style="position:relative;padding-left:18px"><b>剩下约 7% 是三件事：</b>上下文轴已有白名单与映射表，但还没自动生成 <code>ThemeScope</code>/断点代码；override 只校验到“实例/变体存在”；评论与协作是 Pro 功能，未接。</li>
   </ul>
 
   <h3 class="blk">这轮补上的六块</h3>

@@ -102,6 +102,10 @@ A text layer must match one of these; `check` fails on any other size, weight or
 
 Shadow presets: `card` (y 6, blur 18, shadow).
 
+## Contexts
+
+- `appearance`: dark → nsh.json cssVars.light/dark + dark: classes
+
 ## Instances, assets and flows
 
 - Instances: 5 (each must be a registered component and a declared variant)

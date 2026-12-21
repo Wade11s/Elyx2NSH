@@ -377,5 +377,30 @@
       390,
       844
     ]
+  },
+  "contexts": {
+    "axes": {
+      "appearance": [
+        "light",
+        "dark"
+      ],
+      "media": [
+        "compact",
+        "wide"
+      ],
+      "brand": [
+        "default"
+      ]
+    },
+    "breakpoints": {
+      "compact": "base (below 768)",
+      "wide": "md: (768 and up)"
+    },
+    "runtime": {
+      "appearance": "nsh.json cssVars.light/dark + dark: classes",
+      "media": "Tailwind breakpoint classes (md:)",
+      "brand": "ThemeScope around the region",
+      "lang": "the app's i18n, not the theme"
+    }
   }
 }

@@ -543,6 +543,12 @@ ${Object.entries(analysis?.artifacts.effects.screens ?? {})
 
 Shadow presets: ${Object.entries(contract.effects?.shadows ?? {}).map(([name, p]) => `\`${name}\` (y ${p.offsetY}, blur ${p.blur}, ${p.color})`).join(", ") || "(none)"}.
 
+## Contexts
+
+${Object.entries(analysis?.artifacts.contexts.used ?? {})
+  .map(([axis, values]) => `- \`${axis}\`: ${values.join(", ")} → ${analysis.artifacts.contexts.runtime[axis] ?? "not mapped"}`)
+  .join("\n") || "- (none used)"}
+
 ## Instances, assets and flows
 
 - Instances: ${analysis?.artifacts.instances.instances.length ?? 0} (each must be a registered component and a declared variant)
@@ -636,7 +642,14 @@ function analyzeProject(root, contract, ir) {
   const assetFiles = new Set();
 
   for (const file of contract.elyx.screens ?? []) {
-    const tree = elyxJson(projectDir, ["tree", file, "--depth", "full"], `tree ${file}`);
+    let tree;
+    try {
+      tree = elyxJson(projectDir, ["tree", file, "--depth", "full"], `tree ${file}`);
+    } catch (error) {
+      // A screen that cannot be resolved is a design error, not a missing tool.
+      errors.push(`${file}: cannot be resolved — ${error.message}${error.details?.length ? ` (${error.details[0].split("\n")[0]})` : ""}`);
+      continue;
+    }
     const screen = readScreen(tree, file);
     checkTypography(screen, tables, ir, errors);
     checkLayout(screen, contract, scale, errors);
@@ -644,6 +657,24 @@ function analyzeProject(root, contract, ir) {
     checkInstances(screen, contract, projectDir, errors, warnings);
     for (const file of checkAssets(screen, projectDir, errors)) assetFiles.add(file);
     screens.push(screen);
+  }
+
+  // Contexts: which axes the design uses, and whether the contract declares them.
+  const used = {};
+  for (const file of walk(projectDir, (f) => f.endsWith(".elyx"))) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const match of source.matchAll(/@context\(([^)]*)\)/g)) {
+      for (const pair of match[1].split(",")) {
+        const [rawAxis, rawValue] = pair.split("=").map((part) => part.trim().replace(/^"|"$/g, ""));
+        if (!rawAxis || !rawValue) continue;
+        (used[rawAxis] ??= new Set()).add(rawValue);
+        const allowed = contract.contexts?.axes?.[rawAxis];
+        if (!allowed) errors.push(`${rel(projectDir, file)}: context axis "${rawAxis}" is not in the contract`);
+        else if (!allowed.includes(rawValue)) {
+          errors.push(`${rel(projectDir, file)}: context ${rawAxis}=${rawValue} is not declared (${allowed.join(", ")})`);
+        }
+      }
+    }
   }
 
   const projectFile = path.join(projectDir, "elyx.json");
@@ -723,6 +754,14 @@ function analyzeProject(root, contract, ir) {
     },
     assets: { schema: 1, generatedBy: MARK, assets },
     flows: { schema: 1, generatedBy: MARK, flows },
+    contexts: {
+      schema: 1,
+      generatedBy: MARK,
+      axes: contract.contexts?.axes ?? {},
+      used: Object.fromEntries(Object.entries(used).map(([axis, values]) => [axis, [...values].sort()])),
+      breakpoints: contract.contexts?.breakpoints ?? {},
+      runtime: contract.contexts?.runtime ?? {},
+    },
   };
 
   return { screens, errors, warnings, artifacts };

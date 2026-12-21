@@ -268,6 +268,9 @@ test("the generated artifacts describe both screens", () => {
   assert.equal(layout.screens["screens/Styles.elyx"].freeform, 0);
   assert.equal(flows.flows.length, 1);
   assert.ok(instances.instances.length >= 5);
+  const contexts = JSON.parse(read(ROOT, "design/generated/contexts.json"));
+  assert.deepEqual(contexts.used.appearance, ["dark"]);
+  assert.equal(contexts.breakpoints.wide, "md: (768 and up)");
   const shadow = effects.screens["screens/Styles.elyx"].find((layer) => layer.ref === "shadowCard");
   assert.match(shadow.nsh.boxShadow, /6px 18px/);
   const gradient = effects.screens["screens/Styles.elyx"].find((layer) => layer.ref === "gradientCard");
@@ -381,4 +384,17 @@ test("a connection to a missing layer is a flow error", () => {
   const { code, out } = run(["check"], dir);
   assert.equal(code, 2, out);
   assert.match(out, /targets screens\/Home.elyx#nope, which is not declared there/);
+});
+
+test("a context value the contract does not declare is a policy error", () => {
+  const dir = fixture((d) => {
+    const file = "design/screens/Styles.elyx";
+    const lines = read(d, file).split("\n");
+    const lastImport = lines.reduce((at, line, index) => (line.startsWith("import ") ? index : at), 0);
+    lines.splice(lastImport + 1, 0, "", '@context(brand=acme)', "file {}");
+    write(d, file, lines.join("\n"));
+  });
+  const { code, out } = run(["check"], dir);
+  assert.equal(code, 2, out);
+  assert.match(out, /context brand=acme is not declared \(default\)/);
 });

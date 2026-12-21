@@ -41,7 +41,7 @@ const FAMILIES = [
   ["效果（fill / shadow / filter）", 8, 1, "四档分类 + 每层 NSH style 片段 + 阴影预设校验"],
   ["布局（stack / grid / 约束）", 10, 0.8, "多子层必须 stack/grid；gap/padding/固定尺寸全部校验"],
   ["实例与覆盖", 5, 0.7, "实例必须命中名册与变体；override 本身未逐项校验"],
-  ["语言 / 品牌 / 媒体上下文", 4, 0.25, "appearance 完整；context 轴已解析，未发到断点/ThemeScope"],
+  ["语言 / 品牌 / 媒体上下文", 4, 0.75, "四轴解析 + 白名单校验；已给出断点/ThemeScope/i18n 的映射，未自动生成代码"],
   ["图片与资源", 4, 1, "资源清单 + 存在性校验 + 哈希"],
   ["流程 connections", 3, 1, "读出连接并校验目标层存在"],
   ["依赖 / exports / workspace", 3, 0.4, "依赖有无 elyx.lock 会被检查；exports 未校验"],
@@ -352,7 +352,7 @@ export fonts = tokens { sans: "Inter", mono: "Menlo" }
     <li style="position:relative;padding-left:18px;margin-bottom:9px"><b>值层 100%。</b>颜色、圆角、间距、字体族 —— 两边必须一模一样的东西全部自动化，并双向断言。</li>
     <li style="position:relative;padding-left:18px;margin-bottom:9px"><b>契约层 100%。</b>命名、变体、引用、诊断、文本样式、效果档位、阴影预设，全都有失败退出码。</li>
     <li style="position:relative;padding-left:18px;margin-bottom:9px"><b>结构层现在有规则，没有翻译。</b>多子层必须 stack/grid、gap 与 padding 必须落在步进、固定尺寸必须登记 —— 这些都能查；但“这段 stack 该写成几个组件”仍然只能由 agent 决定，人看截图验收。</li>
-    <li style="position:relative;padding-left:18px"><b>剩下 10% 是三件事：</b>上下文轴（brand/media）还没发到 <code>ThemeScope</code> 与断点；override 只校验到“实例/变体存在”；评论与协作是 Pro 功能，未接。</li>
+    <li style="position:relative;padding-left:18px"><b>剩下约 7% 是三件事：</b>上下文轴已有白名单与映射表，但还没自动生成 <code>ThemeScope</code>/断点代码；override 只校验到“实例/变体存在”；评论与协作是 Pro 功能，未接。</li>
   </ul>
 
   <h3 class="blk">这轮补上的六块</h3>
