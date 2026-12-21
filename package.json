@@ -1,0 +1,16 @@
+{
+  "name": "elyx-nsh-design-contract",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Elyx design tokens -> NSH theme: a compile-time contract generator, with an NSH app on both sides of it.",
+  "scripts": {
+    "design:sync": "node scripts/design.mjs sync",
+    "design:check": "node scripts/design.mjs check",
+    "design:doctor": "node scripts/design.mjs doctor",
+    "design:baseline": "node scripts/design.mjs baseline",
+    "design:verify-baselines": "node scripts/design.mjs baseline --verify",
+    "test": "node --test tests/",
+    "verify": "bash scripts/verify.sh"
+  }
+}

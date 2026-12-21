@@ -1,0 +1,12 @@
+node_modules/
+.DS_Store
+
+# nsh's generated editor declarations, rebuilt by `nsh check`
+app/.nsh/
+app-rs/.nsh/
+
+# the middleware's scratch renders
+.design-cache/
+
+# cargo
+target/
