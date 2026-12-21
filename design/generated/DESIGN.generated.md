@@ -46,32 +46,54 @@ Read this before designing a screen or implementing one.
 - `8`: 32px
 - `12`: 48px
 
+## Fonts
+
+- `font-sans`: Inter
+- `font-mono`: Menlo
+
 ## Effects
 
 ### Allowed
 
+- fill (solid, linear/radial/conic gradient, image)
+- border
+- shadow (drop, inner)
+- filter.type .blur
+- filter.type .background-blur
+- filter.type .color-controls
+- mix-blend-mode
+- opacity
+- corner-smoothing
 - transition
 - spring
 - layout-animation
-- corner-smoothing
-- drop-shadow
-- linear-gradient
 
 ### Controlled — needs a note in the PR and a real-device check
 
-- material-blur
-- shader
-- 3d-transform
+- (none)
 
-### Forbidden — rejected in review, the runtime cannot express them
+### Style-only — available through `style`, not classes
 
+- filter (brightness, contrast, grayscale, hue-rotate, invert, saturate, sepia, opacity, blur, drop-shadow)
+- backdrop-filter (blur)
+- mask-image (gradient masks only)
+- clip-path (inset shapes only)
 - mix-blend-mode
-- clip-path
-- mask-image
-- filter
-- backdrop-filter
-- svg-filter
-- animation-keyframes
+- animationName (spin, ping, pulse, bounce)
+- glass-effect (Liquid Glass, with a blur fallback)
+
+### Shader or composition — no style equivalent
+
+- filter.type .glass (the material bends light; NSH's glassEffect is the system's)
+- filter.type .motion-blur
+- filter.type .zoom-blur
+- filter.start / .end (progressive blur: compose a blurred copy under a gradient mask)
+
+### Forbidden — `check` rejects these markers in `.elyx`
+
+- .motion-blur
+- .zoom-blur
+- filter.start
 
 ## Components
 

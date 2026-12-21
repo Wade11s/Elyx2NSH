@@ -8,6 +8,8 @@
   "theme": {
     "cssVars": {
       "theme": {
+        "font-sans": "Inter",
+        "font-mono": "Menlo",
         "radius": "14px",
         "radius-sm": "8px",
         "radius-lg": "20px"

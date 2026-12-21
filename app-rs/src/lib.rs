@@ -98,5 +98,8 @@ mod tokens {
         assert_eq!(theme_generated::RADIUS_LG, number(&ir, "radius", "lg"));
         assert_eq!(theme_generated::SPACE_2, number(&ir, "space", "2"));
         assert_eq!(theme_generated::SPACE_6, number(&ir, "space", "6"));
+
+        assert_eq!(theme_generated::FONT_SANS, ir["fonts"]["font-sans"].as_str().unwrap());
+        assert_eq!(theme_generated::FONT_MONO, ir["fonts"]["font-mono"].as_str().unwrap());
     }
 }

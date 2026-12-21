@@ -38,6 +38,10 @@ export const theme = {
     "8": 32,
     "12": 48,
   },
+  fonts: {
+    "font-sans": "Inter",
+    "font-mono": "Menlo",
+  },
 } as const;
 
 export type ColorRole = keyof typeof theme.colors;

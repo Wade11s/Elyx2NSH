@@ -203,6 +203,7 @@ function loadTokens(root, contract) {
   const projectDir = path.resolve(root, contract.elyx.project);
   const colors = new Map(); // name -> { light, dark, sources }
   const numbers = new Map(); // "scope.name" -> number
+  const strings = new Map(); // "scope.name" -> string
   const problems = [];
 
   const files = contract.elyx.tokenFiles;
@@ -223,6 +224,9 @@ function loadTokens(root, contract) {
       } else if (token.type === "number") {
         const scope = (token.rootScope ?? [])[0] ?? "value";
         numbers.set(`${scope}.${token.name}`, token.value);
+      } else if (token.type === "string") {
+        const scope = (token.rootScope ?? [])[0] ?? "value";
+        strings.set(`${scope}.${token.name}`, token.value);
       }
     }
   }
@@ -231,7 +235,7 @@ function loadTokens(root, contract) {
     if (entry.light == null && entry.dark == null) problems.push(`color "${name}" has no value in any appearance`);
   }
 
-  return { projectDir, colors, numbers, problems };
+  return { projectDir, colors, numbers, strings, problems };
 }
 
 /* ------------------------------------------------------------------ IR */
@@ -269,6 +273,16 @@ function buildIR(root, contract, tokens, elyxVersion) {
     space[step] = value;
   }
 
+  const fonts = {};
+  for (const [role, tokenPath] of Object.entries(contract.theme.font ?? {})) {
+    if (!/^font-/.test(role)) throw policy(`font role "${role}" must start with "font-"`);
+    const family = tokens.strings.get(String(tokenPath));
+    if (typeof family !== "string" || family.length === 0) {
+      throw policy(`font role "${role}" points at "${tokenPath}", which the Elyx tokens do not export as a string`);
+    }
+    fonts[role] = family;
+  }
+
   const unmapped = [...tokens.colors.keys()].filter((name) => {
     const hex = new Set(Object.values(roles).map((p) => String(p).split(".").pop()));
     return !hex.has(name);
@@ -281,11 +295,12 @@ function buildIR(root, contract, tokens, elyxVersion) {
     source: {
       elyx: elyxVersion,
       tokens: contract.elyx.tokenFiles,
-      hash: sha256(canonical({ colors, radius, space })),
+      hash: sha256(canonical({ colors, radius, space, fonts })),
     },
     colors,
     radius,
     space,
+    fonts,
     effects: contract.effects,
     components: contract.components ?? [],
   };
@@ -314,6 +329,7 @@ function emitTS(ir) {
     .join("\n");
   const radius = Object.entries(ir.radius).map(([k, v]) => `    ${JSON.stringify(k)}: ${v},`).join("\n");
   const space = Object.entries(ir.space).map(([k, v]) => `    ${JSON.stringify(k)}: ${v},`).join("\n");
+  const fonts = Object.entries(ir.fonts ?? {}).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join("\n");
   return `${HEADER("//")}// Source: design/contract.json + design/tokens/*.elyx (elyx ${ir.source.elyx})
 import { token } from "nsh";
 
@@ -326,6 +342,9 @@ ${radius}
   },
   space: {
 ${space}
+  },
+  fonts: {
+${fonts}
   },
 } as const;
 
@@ -357,6 +376,7 @@ function emitRust(ir) {
       .join("\n");
   const radius = Object.entries(ir.radius).map(([k, v]) => `pub const RADIUS_${SCREAMING(k)}: f32 = ${v.toFixed(1)};`).join("\n");
   const space = Object.entries(ir.space).map(([k, v]) => `pub const SPACE_${SCREAMING(k)}: f32 = ${v.toFixed(1)};`).join("\n");
+  const fonts = Object.entries(ir.fonts ?? {}).map(([k, v]) => `pub const ${SCREAMING(k)}: &str = ${JSON.stringify(v)};`).join("\n");
   return `${HEADER("//")}// Source: design/contract.json + design/tokens/*.elyx (elyx ${ir.source.elyx})
 // Colors are 0xRRGGBBAA.
 #![allow(dead_code)]
@@ -371,6 +391,7 @@ ${consts("dark")}
 
 ${radius}
 ${space}
+${fonts}
 
 /// The IR this file was generated from, if the app wants the raw values.
 pub const IR_JSON: &str = include_str!("../../design/generated/theme.json");
@@ -384,11 +405,13 @@ function emitCSS(ir) {
       .map(([role, value]) => `  --${role}: ${value[appearance]};`)
       .join("\n");
   const radius = Object.entries(ir.radius).map(([k, v]) => `  --radius${k === "base" ? "" : `-${k}`}: ${v}px;`).join("\n");
+  const fonts = Object.entries(ir.fonts ?? {}).map(([k, v]) => `  --${k}: ${v};`).join("\n");
   return `${HEADER("/*")}   Source: design/tokens/*.elyx (elyx ${ir.source.elyx}) */
 
 :root {
 ${block("light")}
 ${radius}
+${fonts}
 }
 
 .dark {
@@ -404,6 +427,7 @@ function emitDesignDoc(ir, contract) {
     .join("\n");
   const radius = Object.entries(ir.radius).map(([k, v]) => `- \`${k}\`: ${v}px`).join("\n");
   const space = Object.entries(ir.space).map(([k, v]) => `- \`${k}\`: ${v}px`).join("\n");
+  const fonts = Object.entries(ir.fonts ?? {}).map(([k, v]) => `- \`${k}\`: ${v}`).join("\n");
   const list = (items) => (items?.length ? items.map((i) => `- ${i}`).join("\n") : "- (none)");
   return `${HEADER("<!--")}-->
 
@@ -426,6 +450,10 @@ ${radius}
 
 ${space}
 
+## Fonts
+
+${fonts || "- (none)"}
+
 ## Effects
 
 ### Allowed
@@ -436,7 +464,15 @@ ${list(ir.effects.allowed)}
 
 ${list(ir.effects.controlled)}
 
-### Forbidden — rejected in review, the runtime cannot express them
+### Style-only — available through \`style\`, not classes
+
+${list(ir.effects.styleOnly)}
+
+### Shader or composition — no style equivalent
+
+${list(ir.effects.shaderRequired)}
+
+### Forbidden — \`check\` rejects these markers in \`.elyx\`
 
 ${list(ir.effects.forbidden)}
 
@@ -479,6 +515,7 @@ function emitNshTheme(nshJson, ir, contract) {
   const theme = {
     cssVars: {
       theme: {
+        ...Object.fromEntries(Object.entries(ir.fonts ?? {})),
         radius: `${ir.radius.base}px`,
         ...(ir.radius.sm !== undefined ? { "radius-sm": `${ir.radius.sm}px` } : {}),
         ...(ir.radius.lg !== undefined ? { "radius-lg": `${ir.radius.lg}px` } : {}),
@@ -623,9 +660,10 @@ function policyChecks(planned) {
   const elyxFiles = walk(projectDir, (f) => f.endsWith(".elyx"));
   for (const file of elyxFiles) {
     const source = fs.readFileSync(file, "utf8");
-    for (const effect of forbidden) {
-      const pattern = new RegExp(`(^|[\\s{,])${effect.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[:=]`, "m");
-      if (pattern.test(source)) errors.push(`${rel(root, file)} uses the forbidden effect "${effect}"`);
+    for (const marker of forbidden) {
+      if (source.includes(marker)) {
+        errors.push(`${rel(root, file)} uses "${marker}", which needs a shader or a composition rather than a style`);
+      }
     }
   }
 
@@ -639,7 +677,12 @@ const UTILITY_PREFIXES = ["bg", "text", "border", "ring", "fill", "stroke", "out
 
 function referenceChecks(planned) {
   const { root, contract, ir } = planned;
-  const roles = new Set(Object.keys(ir.colors));
+  const roles = new Set([
+    ...Object.keys(ir.colors),
+    ...Object.keys(ir.fonts ?? {}),
+    "radius",
+    ...Object.keys(ir.radius).filter((k) => k !== "base").map((k) => `radius-${k}`),
+  ]);
   const tailwind = new Set(contract.tailwindWords ?? []);
   const errors = [];
   const sources = [
@@ -660,7 +703,7 @@ function referenceChecks(planned) {
       if (roles.has(role)) return;
       if (tailwind.has(name) || tailwind.has(role)) return;
       if (/\d/.test(name)) return;
-      errors.push(`${rel(root, file)} references ${how}, which is not a role in the contract`);
+      errors.push(`${rel(root, file)} references ${how}, which is not a token or role in the contract`);
     };
     for (const match of source.matchAll(utility)) report(match[1], `"${match[0]}"`);
     for (const match of source.matchAll(tokenCall)) report(match[1], `token("${match[1]}")`);
@@ -713,7 +756,8 @@ function cmdExplain(planned, role) {
   const tokenPath = contract.theme.colorRoles[role];
   const isRadius = Object.hasOwn(contract.theme.radius, role);
   const isSpace = Object.hasOwn(contract.theme.space, role);
-  if (!tokenPath && !isRadius && !isSpace) throw policy(`unknown role "${role}"`);
+  const fontPath = contract.theme.font?.[role];
+  if (!tokenPath && !isRadius && !isSpace && !fontPath) throw policy(`unknown role "${role}"`);
 
   const lines = [];
   if (tokenPath) {
@@ -730,6 +774,12 @@ function cmdExplain(planned, role) {
     lines.push(`source    ${contract.elyx.project}/${contract.theme.radius[role]}`);
     lines.push(`value     ${ir.radius[role]}px`);
     lines.push(`classes   rounded-(--radius${role === "base" ? "" : `-${role}`})`);
+  } else if (fontPath) {
+    lines.push(`role      ${role}`);
+    lines.push(`source    ${contract.elyx.project}/${fontPath}`);
+    lines.push(`value     ${ir.fonts[role]}`);
+    lines.push(`classes   class="${role}"`);
+    lines.push(`note      the family must resolve at runtime: bundled asset, registerFont(), or installed`);
   } else {
     lines.push(`role      space.${role}`);
     lines.push(`source    ${contract.elyx.project}/${contract.theme.space[role]}`);

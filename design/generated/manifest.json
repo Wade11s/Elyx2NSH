@@ -6,35 +6,35 @@
     "version": "1.0.0"
   },
   "elyx": "1.0.2",
-  "hash": "4898ced9827215d5ff87a362a1ecb3fc5870df71853072df7538b79ad16a158a",
+  "hash": "710d9fdf3419dc12a3ad266fb771a439ee45c8442af2d89637471a250e58382a",
   "files": [
     {
       "path": "design/generated/theme.json",
-      "sha256": "a8f99c3cdb9afaa7aeb0db54bef8f5befb60f3147c65ce59f3ff354113db47e5"
+      "sha256": "46c2af902a26af84f6fc3f27ddf277e83b35b55bdfb3f3395215513bfa1b7ce0"
     },
     {
       "path": "design/generated/tokens.css",
-      "sha256": "dc7cae6124160465f186232432796aeb9d0b070d0f3ff7f5fea5092080045db8"
+      "sha256": "1474d359a2cdf8bca95bce45075523d47e2bd505f9d5746122b650f75268dd46"
     },
     {
       "path": "design/generated/DESIGN.generated.md",
-      "sha256": "de6750fc6afbc8224cfff45b7b8d28b0072a9c98caf2134edd253af396018a93"
+      "sha256": "afbff39c1c827ffdf4fe3b50e49d52c28b00fccb6c80f6e81e099aef56bf2edd"
     },
     {
       "path": "app/nsh.json",
-      "sha256": "df3318d799b72018f83a602af6fa32a21068653b79828d28308d1f763a4366c6"
+      "sha256": "0cba9a84042a99634df805fa31df27f024d644afb34538142f2322a147d9492e"
     },
     {
       "path": "app-rs/nsh.json",
-      "sha256": "8fccfd0ad263e7a46d926f7c61c46262f02ce444a764b638d1ba3704a56a9542"
+      "sha256": "8e974f815b0b06059e3ac2184754e1767d5001635897d2e4f0179ea8e42e2bb5"
     },
     {
       "path": "app/src/theme.generated.ts",
-      "sha256": "4c55be66b90c21dc3b93d9889ef9f38553fbaa3e558191176e4721db6c41f0a3"
+      "sha256": "4d3a04da97a0061b568f188278bd9fe8165fc0b57596eea349636d27906c831f"
     },
     {
       "path": "app-rs/src/theme_generated.rs",
-      "sha256": "62fd0a9f9d6123d709dd0c3817770c017e0823665f75ea68fdc9e3a7a6b9153a"
+      "sha256": "c49afc882930e6cf04018c994b6c4cc390a080ca96313d88925dbc589d687f4d"
     },
     {
       "path": "design/generated/registry.json",

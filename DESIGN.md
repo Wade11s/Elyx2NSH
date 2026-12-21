@@ -39,8 +39,11 @@ Do not edit that file; edit `design/tokens/*.elyx` and run `npm run design:sync`
 5. **A view is a column by default**; `flex` (or `flex-row`) makes a row. HTML intuition inverts here.
 6. **Hand-made overlays are forbidden.** Use `Dialog`/`Popover`/`Sheet` from `nsh/base`; a dropdown
    built from `View` has no keyboard or dismissal behavior and its tests still pass.
-7. **Forbidden effects** (from `contract.json`): `mix-blend-mode`, `clip-path`, `mask-image`,
-   `filter`, `backdrop-filter`, `svg-filter`, CSS keyframe animation. `check` rejects them in `.elyx`.
+7. **Effects have three tiers** (`contract.json` → `effects`): most of Elyx's vocabularies map to a
+   `style` prop (`filter`, `backdropFilter`, `maskImage` gradients, `clipPath` insets, `mixBlendMode`,
+   `glassEffect`); a few need a shader (`.motion-blur`, `.zoom-blur`, progressive blur); and only
+   `svg-filter`, URL masks, polygon clips and custom keyframes have no channel at all. `check` rejects
+   the markers it cannot serve (`.motion-blur`, `.zoom-blur`, `filter.start`).
 8. **Generated files are read-only.** If `npm run design:check` reports drift, run `design:sync`;
    do not edit `nsh.json`'s `theme`, `theme.generated.ts`, `theme_generated.rs`, `tokens.css` or `registry.json`.
 

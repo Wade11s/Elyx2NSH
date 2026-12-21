@@ -301,19 +301,22 @@ node scripts/design.mjs who-uses primary</pre>
 </section>
 
 <section>
-  <div class="sec-head"><span class="sec-num">05</span><h2>页面之外：这些效果是被拒绝的</h2></div>
-  <p>同一套契约里，NSH 表达不出来的效果不会“画了再说”，而是在 <code>check</code> 阶段直接失败。</p>
-<pre><span class="c"># design/contract.json 里的 forbidden 列表，会在 .elyx 里被扫描</span>
-mix-blend-mode · clip-path · mask-image · filter
-backdrop-filter · svg-filter · animation-keyframes
+  <div class="sec-head"><span class="sec-num">05</span><h2>页面之外：效果这一层，比想象中宽</h2></div>
+  <p>合约里有一条效果清单，但核对过 <code>ViewStyle</code> 与真机之后，被拒绝的只剩四项。</p>
+<pre><span class="c"># 真的没有通道（设计评审就该拦掉）</span>
+svg-filter · mask-image-url · clip-path-polygon · custom-keyframes
 
-<span class="c"># 命中时的输出（tests 里有对应用例）</span>
-policy: design/screens/Effect.elyx uses the forbidden effect "mix-blend-mode"
-exit 2</pre>
+<span class="c"># 有通道，但要走 style 而不是类名</span>
+filter: brightness/contrast/grayscale/hue-rotate/saturate/blur/drop-shadow
+backdropFilter · maskImage (渐变) · clipPath (inset)
+mixBlendMode · animationName (spin/ping/pulse/bounce) · glassEffect
+
+<span class="c"># Elyx 能画、NSH 只能靠 shader 或合成</span>
+filter.type .motion-blur · .zoom-blur · filter.start/.end (渐进模糊)</pre>
   <div class="note red">
-    <b>为什么这一条重要：</b>这些效果在 NSH 里不是“难做”，而是<b>没有通道</b>——没有 CSS 引擎，也没有 DOM。
-    让它们在评审阶段失败，比让实现阶段静默失效便宜得多。详见
-    <a href="nsh-without-react.html" style="color:inherit;text-decoration:underline">NSH 没有 React 的代价</a>。
+    <b>这一条改过一次：</b>最初把 <code>filter</code>、<code>mix-blend-mode</code>、<code>clip-path</code>、<code>mask</code>
+    全判成“不可得”，核对 <code>nsh 0.10.1</code> 的 <code>ViewStyle</code> 并在 macOS 上截图验证后才发现它们都在。
+    contract 与两页文档已同步修正 —— 这也说明<b>“设计工具能不能画”和“运行时能不能长”必须逐条实测</b>，不能凭印象。
   </div>
 </section>
 

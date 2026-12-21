@@ -1,0 +1,6 @@
+// Font families by role. The names must be a family the app can resolve:
+// bundled through an asset import, registered at runtime, or installed.
+export fonts = tokens {
+  sans: "Inter",
+  mono: "Menlo"
+}

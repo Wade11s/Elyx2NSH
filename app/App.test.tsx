@@ -1,10 +1,12 @@
+import { token } from "nsh";
 import { expect, open, test } from "nsh/test";
 import { theme } from "./src/theme.generated";
 
 const rgba = (hex: string) => `${hex.toLowerCase()}ff`;
 
 test("the running app uses the Elyx token values", async () => {
-  const app = await open("./App.tsx");
+  // Explicit: with --target the app would otherwise follow the system's appearance.
+  const app = await open("./App.tsx", { colorScheme: "light" });
 
   expect(app.viewStyle("id:home-root")?.backgroundColor).toBe(rgba(theme.colors.background.light));
   expect(app.viewStyle("id:card")?.backgroundColor).toBe(rgba(theme.colors.card.light));
@@ -31,10 +33,19 @@ test("the dark appearance uses the Elyx dark values", async () => {
 });
 
 test("every registered variant renders its own surface", async () => {
-  const app = await open("./App.tsx");
+  const app = await open("./App.tsx", { colorScheme: "light" });
 
   expect(app.texts()).toContain("Primary");
   expect(app.texts()).toContain("Delete");
   // A ghost button has no surface of its own.
   expect(app.viewStyle("id:ghost")?.backgroundColor ?? null).toBe(null);
+});
+
+test("font tokens reach the runtime", async () => {
+  const app = await open("./App.tsx", { colorScheme: "light" });
+  // The theme carries the families, the bundled files register them, and the
+  // heading really is laid out in Inter: the token is not just a string.
+  expect(token("font-sans")).toBe("Inter");
+  expect(token("font-mono")).toBe("Menlo");
+  expect(app.spanStyle("text:Design system").fontFamily).toBe("Inter");
 });

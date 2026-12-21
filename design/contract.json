@@ -5,7 +5,8 @@
     "tokenFiles": [
       "tokens/colors.elyx",
       "tokens/radius.elyx",
-      "tokens/space.elyx"
+      "tokens/space.elyx",
+      "tokens/font.elyx"
     ],
     "screens": [
       "screens/Home.elyx"
@@ -51,7 +52,11 @@
       "primary",
       "primary-foreground",
       "ring"
-    ]
+    ],
+    "font": {
+      "font-sans": "fonts.sans",
+      "font-mono": "fonts.mono"
+    }
   },
   "naming": {
     "rolePattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
@@ -145,27 +150,40 @@
   ],
   "effects": {
     "allowed": [
+      "fill (solid, linear/radial/conic gradient, image)",
+      "border",
+      "shadow (drop, inner)",
+      "filter.type .blur",
+      "filter.type .background-blur",
+      "filter.type .color-controls",
+      "mix-blend-mode",
+      "opacity",
+      "corner-smoothing",
       "transition",
       "spring",
-      "layout-animation",
-      "corner-smoothing",
-      "drop-shadow",
-      "linear-gradient"
+      "layout-animation"
     ],
-    "controlled": [
-      "material-blur",
-      "shader",
-      "3d-transform"
+    "styleOnly": [
+      "filter (brightness, contrast, grayscale, hue-rotate, invert, saturate, sepia, opacity, blur, drop-shadow)",
+      "backdrop-filter (blur)",
+      "mask-image (gradient masks only)",
+      "clip-path (inset shapes only)",
+      "mix-blend-mode",
+      "animationName (spin, ping, pulse, bounce)",
+      "glass-effect (Liquid Glass, with a blur fallback)"
+    ],
+    "shaderRequired": [
+      "filter.type .glass (the material bends light; NSH's glassEffect is the system's)",
+      "filter.type .motion-blur",
+      "filter.type .zoom-blur",
+      "filter.start / .end (progressive blur: compose a blurred copy under a gradient mask)"
     ],
     "forbidden": [
-      "mix-blend-mode",
-      "clip-path",
-      "mask-image",
-      "filter",
-      "backdrop-filter",
-      "svg-filter",
-      "animation-keyframes"
-    ]
+      ".motion-blur",
+      ".zoom-blur",
+      "filter.start"
+    ],
+    "note": "Elyx and NSH share most of their effect vocabulary. What NSH cannot do as a style, it does as a shader or a composition; what neither can do is a boolean layer (bake it to SVG)."
   },
   "tailwindWords": [
     "xs",

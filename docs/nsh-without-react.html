@@ -126,7 +126,7 @@
     <div class="tc lose">
       <div class="h">真的少</div>
       <p><b>React 组件生态</b>：Radix / shadcn-React / framer-motion / TanStack / react-hook-form / dnd-kit / recharts…</p>
-      <p><b>CSS 表达力</b>：filter、mix-blend、clip-path、mask、SVG 滤镜、复杂 keyframes、3D。</p>
+      <p><b>CSS 表达力</b>：自定义 keyframes、SVG 滤镜、URL 遮罩、polygon 裁切 —— 其余滤镜 / 混合 / 遮罩 / 3D 其实都有 <code>style</code> 通道。</p>
       <p><b>配套工具</b>：React DevTools、Storybook、Testing Library、Chromatic、Elyx code components。</p>
     </div>
     <div class="tc swap">
@@ -195,13 +195,13 @@
         <tr><td>阴影层级</td><td><code>box-shadow</code> 任意</td><td><span class="tag part">换实现</span></td><td>只能落成有限档，必须收敛成 shadow token（2–3 档）</td></tr>
         <tr><td>渐变（静态）</td><td><code>linear-gradient</code></td><td><span class="tag unk">需确认</span></td><td>先实测 <code>style</code> 支持的属性集；不行就 Shader 或切图</td></tr>
         <tr><td>渐变 / 噪点动效</td><td>CSS 动画 + 伪元素</td><td><span class="tag part">换实现</span></td><td>Shader 是最稳的路径</td></tr>
-        <tr><td>滤镜（饱和度/色相/对比度）</td><td><code>filter:</code></td><td><span class="tag no">不可得</span></td><td>没有 filter 通道；用 Shader 重做或改素材</td></tr>
-        <tr><td>混合模式</td><td><code>mix-blend-mode</code></td><td><span class="tag no">不可得</span></td><td>同上</td></tr>
-        <tr><td>遮罩 / 裁切形状</td><td><code>clip-path</code>、<code>mask</code></td><td><span class="tag no">不可得</span></td><td>只能用圆角裁切；复杂形状要 Shader</td></tr>
-        <tr><td>SVG 滤镜发光 / 描边动画</td><td>SVG filter + stroke-dashoffset</td><td><span class="tag no">不可得</span></td><td>设计阶段就该去掉</td></tr>
-        <tr><td>3D 透视翻转</td><td><code>transform: rotateY()</code></td><td><span class="tag unk">需确认</span></td><td>若只有 2D transform，翻卡要用 Shader 或换交互</td></tr>
+        <tr><td>滤镜（模糊/亮度/对比/灰度/色相/饱和度）</td><td><code>filter:</code></td><td><span class="tag ok">可得</span></td><td><code>style={{ filter: "saturate(.4) blur(2px)" }}</code>，已在 macOS 实测</td></tr>
+        <tr><td>混合模式</td><td><code>mix-blend-mode</code></td><td><span class="tag ok">可得</span></td><td><code>style.mixBlendMode</code>，支持全部 CSS 模式</td></tr>
+        <tr><td>遮罩 / 裁切形状</td><td><code>clip-path</code>、<code>mask</code></td><td><span class="tag part">部分</span></td><td><code>clipPath</code> 只支持 <code>inset()</code>；<code>maskImage</code> 只支持渐变遮罩；URL 遮罩、polygon 没有</td></tr>
+        <tr><td>SVG 滤镜发光 / 描边动画</td><td>SVG filter + stroke-dashoffset</td><td><span class="tag no">不可得</span></td><td>没有 SVG 滤镜管线；用 Shader 或烘焙成资源</td></tr>
+        <tr><td>3D 透视翻转</td><td><code>transform: rotateY()</code></td><td><span class="tag ok">可得</span></td><td><code>transform</code> 支持 <code>rotateX/Y</code>、<code>perspective()</code>，可动画</td></tr>
         <tr><td>视差滚动</td><td>scroll listener / CSS</td><td><span class="tag part">换实现</span></td><td><code>requestAnimationFrame</code> + 滚动量手写</td></tr>
-        <tr><td>骨架屏 shimmer</td><td>CSS keyframes</td><td><span class="tag part">换实现</span></td><td>手写动画或 Shader</td></tr>
+        <tr><td>骨架屏 shimmer</td><td>CSS keyframes</td><td><span class="tag part">部分</span></td><td>内置 <code>animationName</code> 只有 spin/ping/pulse/bounce；自定义用 Shader 或驱动信号</td></tr>
         <tr><td>虚拟列表 / 无限滚动</td><td>TanStack Virtual</td><td><span class="tag ok">可得</span></td><td><code>List</code> 自带 <code>each</code> / <code>keyExtractor</code> / <code>refreshing</code>，原生虚拟化</td></tr>
         <tr><td>拖拽排序</td><td>dnd-kit</td><td><span class="tag part">换实现</span></td><td>无 React 库，按手势 + <code>LayoutAnimation</code> 手写</td></tr>
         <tr><td>图表（折线/柱状/热力）</td><td>recharts / visx / echarts</td><td><span class="tag part">换实现</span></td><td>自绘（Shader / 基础视图）或找 nshm 原生库</td></tr>
@@ -221,7 +221,7 @@
     </table>
   </div>
   <div class="note">
-    <b>怎么读这张表：</b>真正"永远没有"的只有一小组 —— <b>CSS 滤镜、混合模式、遮罩、SVG 滤镜、DOM 型富文本、打印</b>。
+    <b>怎么读这张表：</b>真正"永远没有"的只剩一小组 —— <b>SVG 滤镜、URL 遮罩、polygon 裁切、自定义 keyframes、DOM 型富文本、打印</b>。（这一页早先版本把滤镜 / 混合 / 遮罩判成不可得，是错的：它们在 <code>style</code> 上，见下方勘误。）
     其余大多是"换一条实现路径"，代价是<b>你得自己写</b>，而且必须用 NSH 的原子（token / 类 / Shader / spring），不能从网上抄一段 CSS。
   </div>
 </section>
@@ -314,14 +314,14 @@
 <section>
   <div class="sec-head"><span class="sec-num">06</span><h2>结论</h2></div>
   <ul class="clean">
-    <li><b>少的是三样：</b>React 组件生态、CSS 的表达力、基于 DOM/React 的工具链。三者都是"实现手段"，不是"用户能感知的最终效果"。</li>
+    <li><b>少的是两样半：</b>React 组件生态、自定义动画与 SVG 滤镜、基于 DOM/React 的工具链。滤镜 / 混合 / 遮罩 / 3D 都在 <code>style</code> 上，<b>不</b>是缺口。</li>
     <li><b>不少的是能力本身：</b>动效有原生工具（transitions / springs / LayoutAnimation / Shader），材质有原生通道（glassEffect），控件有 longbridge，多形态有平台变体与 TUI。</li>
     <li><b>真正的成本是"自己写"：</b>拖拽、图表、富文本、命令面板、日历不再能"装一个库"，排期要按手写估。</li>
-    <li><b>对设计侧最实际的一条：</b>把 CSS 特有效果（滤镜 / 混合 / 遮罩 / SVG 滤镜）在设计评审就拦掉；把毛玻璃、阴影、圆角收敛成 token 档位。这些在 Elyx 里能画出来，但 NSH 里能不能长出来是另一回事。</li>
+    <li><b>对设计侧最实际的一条：</b>只有 <b>SVG 滤镜、URL 遮罩、polygon 裁切、自定义 keyframes</b> 需要在评审阶段拦掉；滤镜与混合模式可以放心画，落地是 <code>style.filter</code> / <code>style.mixBlendMode</code>。</li>
   </ul>
   <div class="note green">
     <b>一句话：</b>没有 React，NSH 失去的是<b>一条现成的供应链</b>，不是<b>表现力</b>——
-    但凡是"只在浏览器里成立"的效果（滤镜、混合、遮罩、DOM 富文本），它就是真的没有了；这些必须在设计阶段就换成 NSH 的原子。
+    真正"只在浏览器里成立"的只剩 SVG 滤镜、URL 遮罩、polygon 裁切和自定义 keyframes；DOM 富文本仍要重写。其余效果有 NSH 的对应通道。
   </div>
 </section>
 
@@ -333,7 +333,7 @@
     <li><b>动效与测试</b> — <code>nsh</code> skill：motion token、transitions / motions / springs / <code>LayoutAnimation</code> / <code>Shader</code>、reduced motion；<code>nsh test</code> 用 <code>app.press("label:…")</code>。手搓 dropdown 无键盘与关闭行为（文档明确列为警告项）。</li>
     <li><b>组件库</b> — <code>nsh-longbridge</code>：Button / Field / Select / Dialog / DataTable / Toast 等；控件优先用库、不复制改样式、外观只通过 token / <code>ThemeScope</code> / 实例 <code>class</code>。</li>
   </ul>
-  <p style="margin:0 0 6px">标「需确认」的项为文档未覆盖的能力（渐变、3D transform、Lottie、视频、SVG），落地前请以实际 NSH 版本实测为准。</p>
+  <p style="margin:0 0 6px">勘误：本页初版把 <code>filter</code> / <code>mix-blend-mode</code> / <code>clip-path</code> / <code>mask</code> / 3D 判为不可得，经 nsh 0.10.1 的 <code>ViewStyle</code> 与真机实测，它们都有通道。<code>elyx-vs-nsh</code> 与 contract 已同步修正。</p>
   <a class="back" href="cape-elyx-doop.html">← 总览</a>
   <a class="back" href="design-to-code-framework-fit.html">← Web 框架适配</a>
   <a class="back" href="design-to-gpui-nsh.html">← GPUI / NSH 适配</a>

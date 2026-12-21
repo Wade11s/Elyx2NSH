@@ -56,6 +56,8 @@ pub const SPACE_4: f32 = 16.0;
 pub const SPACE_6: f32 = 24.0;
 pub const SPACE_8: f32 = 32.0;
 pub const SPACE_12: f32 = 48.0;
+pub const FONT_SANS: &str = "Inter";
+pub const FONT_MONO: &str = "Menlo";
 
 /// The IR this file was generated from, if the app wants the raw values.
 pub const IR_JSON: &str = include_str!("../../design/generated/theme.json");

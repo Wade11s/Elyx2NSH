@@ -180,7 +180,7 @@ test("a class that is not a role is a reference error", () => {
   const dir = fixture((d) => fs.appendFileSync(path.join(d, "app/src/ui/card.tsx"), '\nexport const broken = "bg-nope";\n'));
   const { code, out } = run(["check"], dir);
   assert.equal(code, 2, out);
-  assert.match(out, /references "bg-nope", which is not a role/);
+  assert.match(out, /references "bg-nope", which is not a token or role/);
 });
 
 test("a variant the design does not have is a reference error", () => {
@@ -213,7 +213,7 @@ test("a forbidden effect in the design source is a policy error", () => {
   blendLayer = text {
     contents: "x",
     fill: rgb(0%, 0%, 0%),
-    mix-blend-mode: .overlay
+    filter: {type: .motion-blur, radius: 8px, angle: 90deg}
   }
 }
 `,
@@ -221,7 +221,7 @@ test("a forbidden effect in the design source is a policy error", () => {
   );
   const { code, out } = run(["check"], dir);
   assert.equal(code, 2, out);
-  assert.match(out, /design\/screens\/Effect\.elyx uses the forbidden effect "mix-blend-mode"/);
+  assert.match(out, /design\/screens\/Effect\.elyx uses "\.motion-blur"/);
 });
 
 /* ---------------------------------------------------------------- v4: baselines */
