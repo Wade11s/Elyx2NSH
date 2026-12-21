@@ -1,0 +1,28 @@
+import "tokens/colors.elyx" as colors
+import "tokens/radius.elyx" as radius
+import "tokens/space.elyx" as sp
+
+export base = frame {
+  width: 100%,
+  height: .auto,
+  layout: {stack: {direction: .column, item-gap: sp.space.s2}},
+  fill: colors.colors.card,
+  corner-radius: radius.radius.lg,
+  border: {color: colors.colors.border, width: 1px},
+  padding: sp.space.s4,
+  children: [title, body],
+
+  title = text {
+    contents: "Design tokens",
+    fill: colors.colors.cardForeground,
+    font-size: 16,
+    font-style: "SemiBold"
+  }
+
+  body = text {
+    contents: "One source for the app's colors, radii and spacing.",
+    fill: colors.colors.mutedForeground,
+    font-size: 14,
+    line-height: 1.5
+  }
+}

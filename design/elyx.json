@@ -1,0 +1,14 @@
+{
+  "name": "design",
+  "color": { "space": "sRGB", "depth": "RGBA8", "encoding": "rgb" },
+  "defaults": {
+    "text": {
+      "font": { "family": "Inter", "style": "Regular" },
+      "fontSize": 14,
+      "fontWeight": 400
+    }
+  },
+  "assets": { "include": ["assets"] },
+  "files": { "include": ["."], "exclude": ["baselines", "generated"] },
+  "baseAppearance": "light"
+}

@@ -1,0 +1,54 @@
+import "tokens/colors.elyx" as colors
+import "tokens/radius.elyx" as radius
+import "tokens/space.elyx" as sp
+
+// The app's one button. Intents and sizes are the closed set the contract
+// allows; nothing here may be invented per screen.
+@variants(primary, secondary, ghost, danger)
+export base = frame {
+  left: -400px,
+  top: 0px,
+  width: .auto,
+  height: 40px,
+  layout: {stack: {direction: .row, justify-content: .center, align-items: .center, item-gap: sp.space.s2}},
+  fill: colors.colors.secondary,
+  corner-radius: radius.radius.base,
+  padding-left: sp.space.s4,
+  padding-right: sp.space.s4,
+  children: [label],
+
+  label = text {
+    contents: "Continue",
+    fill: colors.colors.secondaryForeground,
+    font-size: 14,
+    font-style: "SemiBold"
+  }
+}
+
+primary = frame : base {
+  left: 0px,
+  top: 0px,
+  fill: colors.colors.primary,
+  label { fill[0].color: colors.colors.primaryForeground }
+}
+
+secondary = frame : base {
+  left: 0px,
+  top: 120px,
+  fill: colors.colors.secondary,
+  label { fill[0].color: colors.colors.secondaryForeground }
+}
+
+ghost = frame : base {
+  left: 0px,
+  top: 240px,
+  fill: rgb(0%, 0%, 0%, 0%),
+  label { fill[0].color: colors.colors.foreground }
+}
+
+danger = frame : base {
+  left: 0px,
+  top: 360px,
+  fill: colors.colors.destructive,
+  label { fill[0].color: colors.colors.primaryForeground }
+}

@@ -1,0 +1,11 @@
+// Names are Tailwind's spacing steps, values are that step's px at a 4px base.
+export space = tokens {
+  s0: 0,
+  s1: 4,
+  s2: 8,
+  s3: 12,
+  s4: 16,
+  s6: 24,
+  s8: 32,
+  s12: 48
+}

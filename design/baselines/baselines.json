@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "generator": {
+    "name": "design",
+    "version": "1.0.0"
+  },
+  "platform": "darwin",
+  "baselines": {
+    "Home": {
+      "source": "screens/Home.elyx",
+      "file": "Home.png",
+      "bytes": 30047,
+      "sha256": "b3fa9f745dd7cc3172640141f61737b43be3ba1c2c91bc3f49ceb85a0e73a172",
+      "elyx": "1.0.2"
+    }
+  }
+}

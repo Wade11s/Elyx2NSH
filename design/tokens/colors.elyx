@@ -1,0 +1,27 @@
+import "tokens/colors.dark.elyx" as dark
+
+// The app's semantic color roles. Names are shadcn/ui's, so NSH's theme
+// consumes them without a translation table.
+file {}
+
+@variants(dark.darkColors)
+export colors = tokens {
+  background: rgb(100%, 100%, 100%),
+  foreground: rgb(8.61%, 8.2%, 7.45%),
+  card: rgb(98.43%, 97.65%, 96.08%),
+  cardForeground: rgb(8.61%, 8.2%, 7.45%),
+  popover: rgb(100%, 100%, 100%),
+  popoverForeground: rgb(8.61%, 8.2%, 7.45%),
+  primary: rgb(31.37%, 27.45%, 78.43%),
+  primaryForeground: rgb(100%, 100%, 100%),
+  secondary: rgb(94.12%, 92.55%, 89.8%),
+  secondaryForeground: rgb(8.61%, 8.2%, 7.45%),
+  muted: rgb(94.12%, 92.55%, 89.8%),
+  mutedForeground: rgb(48.63%, 46.67%, 42.75%),
+  accent: rgb(94.12%, 92.55%, 89.8%),
+  accentForeground: rgb(8.61%, 8.2%, 7.45%),
+  destructive: rgb(86.27%, 22.75%, 17.65%),
+  border: rgb(90.59%, 88.63%, 85.1%),
+  input: rgb(90.59%, 88.63%, 85.1%),
+  ring: rgb(31.37%, 27.45%, 78.43%)
+}

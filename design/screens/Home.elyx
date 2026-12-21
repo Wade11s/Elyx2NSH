@@ -1,0 +1,49 @@
+import "tokens/colors.elyx" as colors
+import "tokens/space.elyx" as sp
+import "components/Button.elyx" as button
+import "components/Card.elyx" as card
+
+// The app's home screen: the visual reference the NSH screen is built from.
+export home = frame {
+  width: 390px,
+  height: 844px,
+  layout: {stack: {direction: .column, item-gap: sp.space.s4}},
+  fill: colors.colors.background,
+  padding: sp.space.s6,
+  children: [heading, subheading, tokenCard, primaryAction, secondaryAction, ghostAction, dangerAction],
+
+  heading = text {
+    contents: "Design system",
+    fill: colors.colors.foreground,
+    font-size: 28,
+    font-style: "SemiBold",
+    line-height: 1.2
+  }
+
+  subheading = text {
+    contents: "Elyx tokens, generated into the NSH theme.",
+    fill: colors.colors.mutedForeground,
+    font-size: 14,
+    line-height: 1.5
+  }
+
+  tokenCard = frame : card.base {
+    width: 100%
+  }
+
+  primaryAction = frame : button.primary {
+    width: 100%
+  }
+
+  secondaryAction = frame : button.secondary {
+    width: 100%
+  }
+
+  ghostAction = frame : button.ghost {
+    width: 100%
+  }
+
+  dangerAction = frame : button.danger {
+    width: 100%
+  }
+}
