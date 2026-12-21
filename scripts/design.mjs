@@ -204,6 +204,7 @@ function loadTokens(root, contract) {
   const colors = new Map(); // name -> { light, dark, sources }
   const numbers = new Map(); // "scope.name" -> number
   const strings = new Map(); // "scope.name" -> string
+  const stringSources = new Map(); // "scope.name" -> token file
   const problems = [];
 
   const files = contract.elyx.tokenFiles;
@@ -227,6 +228,7 @@ function loadTokens(root, contract) {
       } else if (token.type === "string") {
         const scope = (token.rootScope ?? [])[0] ?? "value";
         strings.set(`${scope}.${token.name}`, token.value);
+        stringSources.set(`${scope}.${token.name}`, file);
       }
     }
   }
@@ -235,7 +237,7 @@ function loadTokens(root, contract) {
     if (entry.light == null && entry.dark == null) problems.push(`color "${name}" has no value in any appearance`);
   }
 
-  return { projectDir, colors, numbers, strings, problems };
+  return { projectDir, colors, numbers, strings, stringSources, problems };
 }
 
 /* ------------------------------------------------------------------ IR */
@@ -776,7 +778,7 @@ function cmdExplain(planned, role) {
     lines.push(`classes   rounded-(--radius${role === "base" ? "" : `-${role}`})`);
   } else if (fontPath) {
     lines.push(`role      ${role}`);
-    lines.push(`source    ${contract.elyx.project}/${fontPath}`);
+    lines.push(`source    ${contract.elyx.project}/${tokens.stringSources.get(String(fontPath)) ?? "(unknown)"}#${fontPath}`);
     lines.push(`value     ${ir.fonts[role]}`);
     lines.push(`classes   class="${role}"`);
     lines.push(`note      the family must resolve at runtime: bundled asset, registerFont(), or installed`);
