@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design-to-Code 深挖：产物形态 × 框架适配度</title>
+<style>
+  :root{
+    --bg:#FBF9F6; --surface:#FFF; --ink:#16150F; --ink-2:#4A4740; --ink-3:#7C776C;
+    --line:#E7E2D9; --line-strong:#D6CFC2;
+    --cape:#D9611F; --cape-soft:#FDF0E7;
+    --elyx:#4F46C8; --elyx-soft:#EEEDFB;
+    --doop:#0B7F63; --doop-soft:#E6F4F0;
+    --code:#24231D; --radius:14px;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:400 16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Inter","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 28px 120px}
+  [data-t="cape"]{--c:var(--cape);--cs:var(--cape-soft)}
+  [data-t="elyx"]{--c:var(--elyx);--cs:var(--elyx-soft)}
+  [data-t="doop"]{--c:var(--doop);--cs:var(--doop-soft)}
+
+  header.hero{padding:72px 0 40px;border-bottom:1px solid var(--line)}
+  .kicker{display:inline-flex;align-items:center;gap:8px;font:600 11.5px/1 var(--mono);
+    letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin:0 0 22px}
+  .kicker::before{content:"";width:26px;height:1px;background:var(--line-strong)}
+  h1{margin:0 0 18px;font-size:clamp(29px,4.4vw,46px);line-height:1.16;letter-spacing:-.02em;font-weight:680}
+  h1 em{font-style:normal;color:var(--ink-3)}
+  .lede{max-width:72ch;margin:0;font-size:17px;color:var(--ink-2)}
+  .lede b{color:var(--ink);font-weight:620}
+
+  section{padding:58px 0 0}
+  .sec-head{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:26px}
+  .sec-num{font:600 12px/1 var(--mono);color:var(--ink-3);letter-spacing:.1em}
+  h2{margin:0;font-size:clamp(21px,2.6vw,28px);letter-spacing:-.015em;font-weight:660}
+  h3.blk{margin:32px 0 10px;font-size:16.5px}
+  h4.mini{margin:22px 0 8px;font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+  p{margin:0 0 14px}
+  .muted{color:var(--ink-3);font-size:14px}
+  ul.clean{list-style:none;padding:0;margin:0 0 16px}
+  ul.clean li{position:relative;padding-left:20px;margin:0 0 9px;color:var(--ink-2)}
+  ul.clean li::before{content:"";position:absolute;left:4px;top:.72em;width:5px;height:5px;border-radius:50%;background:var(--line-strong)}
+  ul.clean li b{color:var(--ink);font-weight:600}
+
+  code{font:500 .875em/1.55 var(--mono);background:#F1EDE5;border:1px solid #E7E1D6;
+    padding:.1em .38em;border-radius:5px;color:#413C33;white-space:nowrap}
+  pre{background:var(--code);color:#E8E4DA;border-radius:11px;padding:15px 17px;overflow-x:auto;
+    margin:0;font:500 12.5px/1.72 var(--mono)}
+  pre .c{color:#8A8577}
+  pre .k{color:#9FD8C0}
+  pre .s{color:#E6B98A}
+  pre .t{color:#A8C7F0}
+
+  /* stack layers */
+  .layers{display:grid;gap:10px;margin:0 0 8px}
+  .layer{display:grid;grid-template-columns:78px 1fr;gap:18px;align-items:start;
+    background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .layer .tag{font:600 11px/1 var(--mono);letter-spacing:.08em;color:var(--c);
+    background:var(--cs);border-radius:6px;padding:6px 8px;text-align:center}
+  .layer .body{font-size:14.5px;color:var(--ink-2);min-width:0}
+  .layer .body b{color:var(--ink)}
+
+  /* tool panel */
+  .tool-band{display:flex;align-items:center;gap:10px;margin:38px 0 16px;
+    font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--c)}
+  .tool-band::after{content:"";flex:1;height:1px;background:var(--line)}
+  .tool-band .dot{width:9px;height:9px;border-radius:50%;background:var(--c)}
+  .panel{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--c);
+    border-radius:var(--radius);padding:22px 24px}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:10px 18px;font-size:14px;margin:0 0 4px}
+  @media(max-width:700px){.kv{grid-template-columns:1fr}}
+  .kv dt{color:var(--ink-3);font-weight:500}
+  .kv dd{margin:0;color:var(--ink-2)}
+  .kv dd b{color:var(--ink);font-weight:620}
+
+  /* code columns */
+  .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media(max-width:900px){.cols{grid-template-columns:1fr}}
+  .col{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .col .cap{display:flex;justify-content:space-between;align-items:center;gap:8px;
+    padding:10px 14px;border-bottom:1px solid var(--line);font:600 11.5px/1 var(--mono);letter-spacing:.06em}
+  .col .cap span:last-child{color:var(--ink-3);font-weight:500;letter-spacing:0}
+  .col[data-t] .cap span:first-child{color:var(--c)}
+  .col pre{border-radius:0;min-height:210px}
+
+  /* table */
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+  table{border-collapse:collapse;width:100%;min-width:780px;font-size:13.8px}
+  th,td{text-align:left;padding:12px 15px;vertical-align:top;border-bottom:1px solid var(--line)}
+  thead th{position:sticky;top:0;background:#F6F2EA;font:600 11.5px/1.2 var(--mono);
+    letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);border-bottom:1px solid var(--line-strong);z-index:2}
+  thead th:nth-child(2){color:var(--cape)} thead th:nth-child(3){color:var(--elyx)} thead th:nth-child(4){color:var(--doop)}
+  tbody tr:hover{background:#FCFAF5}
+  tbody tr:last-child td{border-bottom:none}
+  td:first-child{font-weight:600;white-space:nowrap}
+  td{color:var(--ink-2)} td b{color:var(--ink);font-weight:640}
+
+  /* score chips in matrix */
+  .sc{display:inline-flex;align-items:center;gap:6px;font:600 11.5px/1 var(--mono)}
+  .sc i{width:43px;height:6px;border-radius:99px;background:#F1EDE5;position:relative;display:inline-block}
+  .sc i::after{content:"";position:absolute;inset:0;border-radius:99px;background:var(--c);width:var(--w)}
+  .sc b{color:var(--ink-2);font-weight:600}
+  .sc.hi i::after{opacity:.95}
+  .sc.lo i::after{opacity:.35}
+
+  .note{background:#FFFDF6;border:1px solid #EDE3C8;border-left:3px solid #D6A93A;border-radius:11px;
+    padding:14px 18px;margin:18px 0;font-size:14.5px;color:#4E4530}
+  .note b{color:#3A3320}
+  .note.blue{background:#F7F6FF;border-color:#DCD8F5;border-left-color:var(--elyx);color:#37335C}
+  .note.green{background:#F1FAF7;border-color:#CBEAE0;border-left-color:var(--doop);color:#204A3E}
+
+  .verdict{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  @media(max-width:820px){.verdict{grid-template-columns:1fr}}
+  .vcard{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+  .vcard h4{margin:0 0 6px;font-size:15px}
+  .vcard .tag{font:600 11px/1 var(--mono);letter-spacing:.08em;color:var(--c);background:var(--cs);
+    border-radius:6px;padding:4px 8px;display:inline-block;margin-bottom:10px}
+  .vcard p{margin:0 0 8px;font-size:13.8px;color:var(--ink-2)}
+  .vcard p:last-child{margin:0}
+
+  footer{margin-top:60px;border-top:1px solid var(--line);padding-top:22px;font-size:13px;color:var(--ink-3)}
+  footer h5{margin:0 0 10px;font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase}
+  footer ul{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:5px}
+  footer code{white-space:normal;word-break:break-all}
+  .back{display:inline-block;margin-top:6px;font-size:13px;color:var(--elyx)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <p class="kicker">Deep dive · 02</p>
+  <h1>产物形态决定框架适配度<br><em>同一张设计稿，三家交给你的东西不一样</em></h1>
+  <p class="lede">
+    to-code 的差异不在「导出」按钮，而在<b>产物是什么</b>：Cape 给自包含 HTML、Elyx 给设计 DSL + 工具链、Doop 给渲染真 HTML 的 canvas + 组件与 token 文件。
+    这决定了它们各自能贴多近你的框架——React/Next、Vue、Tailwind、组件库，还是 React Native / SwiftUI。
+  </p>
+</header>
+
+<!-- 01 -->
+<section>
+  <div class="sec-head"><span class="sec-num">01</span><h2>先拆成三层，再谈适配</h2></div>
+  <p>框架适配不是一个分数，而是三层能力叠加。三家的强弱分布很不一样：</p>
+  <div class="layers" data-t="elyx">
+    <div class="layer">
+      <div class="tag">L1 产物</div>
+      <div class="body"><b>能不能直接进你的构建链。</b>HTML/CSS 能被任何框架吃下；DSL 必须先翻译；iframe 里的 HTML 要能被取出、去掉画布脚手架。</div>
+    </div>
+    <div class="layer">
+      <div class="tag">L2 映射</div>
+      <div class="body"><b>设计里的东西能不能精确对应到代码里的东西。</b>token → CSS 变量 / Tailwind theme；层 → 组件 / props / 变体；状态 → 组件 API。这一层决定「一次翻译」还是「每次猜」。</div>
+    </div>
+    <div class="layer">
+      <div class="tag">L3 校验</div>
+      <div class="body"><b>落地之后还能不能持续验证一致性。</b>CI 诊断、漂移检查、版本绑定审批、PR 闭环。没有 L3，第一次落地就是终点，之后开始腐烂。</div>
+    </div>
+  </div>
+  <div class="note">
+    <b>一句话看分布：</b>Cape 强在 L1（产物就是代码）、几乎没有 L2/L3；Elyx 强在 L2（双向对应 + 类型化 token）和 L3（Git/CI）；Doop 强在 L2 的一部分（token 直出 Tailwind）和 L3（版本绑定审批 + PR）。
+  </div>
+</section>
+
+<!-- 02 -->
+<section>
+  <div class="sec-head"><span class="sec-num">02</span><h2>同一张「曲目卡」，三家分别给你什么</h2></div>
+  <p class="muted" style="margin-bottom:18px">下面三段是<b>按各家文档描述的产物结构写的示意</b>，不是实测导出。重点看形状差异，不看具体数值。</p>
+
+  <div class="cols">
+    <div class="col" data-t="cape">
+      <div class="cap"><span>CAPE</span><span>自包含 HTML + 内联 CSS</span></div>
+<pre><span class="c">&lt;!-- frame: index.html --&gt;</span>
+<span class="t">&lt;article</span> <span class="k">class</span>=<span class="s">"track"</span><span class="t">&gt;</span>
+  <span class="t">&lt;img</span> <span class="k">src</span>=<span class="s">"crest.webp"</span> <span class="k">alt</span>=<span class="s">""</span><span class="t">&gt;</span>
+  <span class="t">&lt;div&gt;</span>
+    <span class="t">&lt;h3&gt;</span>Crest<span class="t">&lt;/h3&gt;</span>
+    <span class="t">&lt;p&gt;</span>Linden Hale<span class="t">&lt;/p&gt;</span>
+  <span class="t">&lt;/div&gt;</span>
+  <span class="t">&lt;button</span> <span class="k">aria-label</span>=<span class="s">"Play"</span><span class="t">&gt;</span>▶<span class="t">&lt;/button&gt;</span>
+<span class="t">&lt;/article&gt;</span>
+
+<span class="t">&lt;style&gt;</span>
+.track{
+  display:flex; align-items:center;
+  gap:14px; padding:12px 18px 12px 12px;
+  background:var(--surface,#24252a);
+  border-radius:var(--radius-card,14px);
+}
+<span class="t">&lt;/style&gt;</span></pre>
+    </div>
+    <div class="col" data-t="elyx">
+      <div class="cap"><span>ELYX</span><span>.elyx → elyx css</span></div>
+<pre><span class="c"># design/blocks/track.elyx</span>
+frame Track {
+  layout: { stack: { direction: .row,
+    item-gap: Spacing.sm } }
+  background: Colors.surface
+  corners: Radius.card
+  text TrackTitle { "Crest" }
+  text TrackArtist { "Linden Hale" }
+}
+
+<span class="c"># elyx css --ref Track --prefix app</span>
+.Track{ display:flex; flex-direction:row;
+  gap:var(--app-spacing-sm, 12px);
+  background:var(--app-color-surface,#24252a);
+  border-radius:var(--app-radius-card,14px) }
+.TrackTitle{ font:600 15px/1.3 … }</pre>
+    </div>
+    <div class="col" data-t="doop">
+      <div class="cap"><span>DOOP</span><span>组件 + 真 HTML</span></div>
+<pre><span class="c">&lt;!-- designs/hero.html --&gt;</span>
+<span class="t">&lt;div</span> <span class="k">class</span>=<span class="s">"track"</span><span class="t">&gt;</span>
+  <span class="t">&lt;doop-use</span> <span class="k">component</span>=<span class="s">"Cover"</span>
+    <span class="k">src</span>=<span class="s">"crest.webp"</span><span class="t">&gt;</span>
+  <span class="t">&lt;doop-use</span> <span class="k">component</span>=<span class="s">"PlayButton"</span>
+    <span class="k">label</span>=<span class="s">"Play"</span><span class="t">&gt;</span>
+<span class="t">&lt;/div&gt;</span>
+
+<span class="c"># doop expand hero.html</span>
+<span class="c"># → .doop/expanded/ 组件与 token 展开</span>
+<span class="c"># doop tokens pull --format css</span>
+<span class="c"># 或 --format tailwind / json / md</span></pre>
+    </div>
+  </div>
+
+  <div class="note blue">
+    <b>关键差别：</b>Cape 的产物是<b>一次性的页面</b>（没有组件概念，能提成组件靠 agent）；Elyx 的产物是<b>语义声明</b>（stack / token / 变体都在，翻译有据可依）；Doop 的产物是<b>带组件引用的真页面</b>（组件有 <code>.html/.css/.json</code> 三件套，能 expand 出可读代码）。
+  </div>
+</section>
+
+<!-- 03 -->
+<section>
+  <div class="sec-head"><span class="sec-num">03</span><h2>逐家看框架适配</h2></div>
+
+  <div data-t="cape">
+    <p class="tool-band"><span class="dot"></span>Cape · 最接近「原始产物」，也最缺抽象</p>
+    <div class="panel">
+      <dl class="kv">
+        <dt>产物精确形态</dt><dd>一个 frame = <b>一个自包含 HTML 文档，CSS 内联</b>。项目是 Mac 上的普通文件夹，token 落成 CSS 变量，支持 light/dark 与多品牌主题切换。</dd>
+        <dt>对框架的认知</dt><dd><b>零。</b>没有 JSX/Vue/Svelte 输出，没有组件模型，没有 breakpoint 模型。agent 通过 MCP 读到的是 HTML + computed style + 截图。</dd>
+        <dt>组件 / 设计系统</dt><dd>官方 roadmap 里 <b>Components 和 Design systems 仍标在「Now（进行中）」</b>，未发布。当前只有 tokens & themes（0.2.0 已上线）。</dd>
+        <dt>React 生态</dt><dd>出身份是 HeroUI（NextUI Inc.），但<b>不识别你的组件库</b>；官方 workflow 明确写的是"把选中 frame 对齐到你仓库里已有的组件"——这一步完全由 agent 完成。</dd>
+        <dt>适配成本</dt><dd>一次「HTML → 目标框架组件」的翻译。因为产物是干净的真 HTML/CSS，翻译质量很高、幻觉少；但没有 token 映射表和组件对应关系，第二次改动仍然要重新翻译。</dd>
+        <dt>非 Web 目标</dt><dd><b>无支持。</b>没有 React Native / Flutter / SwiftUI 通道，也不会生成设计规范文档。</dd>
+      </dl>
+      <h4 class="mini">适配判断</h4>
+      <ul class="clean">
+        <li><b>最适合</b>：静态站点、Landing page、邮件 HTML、组件库不严格的小型 React/Vue 项目。</li>
+        <li><b>不适合</b>：有严格设计系统 / 大量共享组件 / 需要长期保持设计-代码一致的仓库。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div data-t="elyx">
+    <p class="tool-band"><span class="dot"></span>Elyx · 对 React + Vite 一路打通，对其他框架只到 CSS</p>
+    <div class="panel">
+      <dl class="kv">
+        <dt>产物精确形态</dt><dd><code>.elyx</code> 设计源文件（在仓库里）+ <code>elyx css</code> 样式表（每渲染层一个 class，stack→flexbox/grid）+ <code>elyx tokens</code> JSON。</dd>
+        <dt>React 深度</dt><dd><b>唯一的真组件级打通。</b>Code components 把真实 React 组件放到画布上：<code>package.json</code> 里指定 root 组件（拿到 <code>children</code> 和 <code>colorScheme</code>），复杂 props 用 TypeScript 类型匹配的 <b>adapter</b> 填充（如 <code>product: Product</code>）。反向还有 <code>elyx code convert</code> 把 <code>.tsx</code> 转成 Elyx。</dd>
+        <dt>样式构建链</dt><dd>明确写了「<b>读</b>你的样式，但<b>不构建</b>」：CSS Modules、纯 CSS 直接可用；<b>Tailwind / Sass / PostCSS / StyleX 要先自己构建再 import 产物</b>（产出被 gitignore 的话要加进 <code>files.include</code>）。styled-components / Emotion 有额外限制。</dd>
+        <dt>token 管线</dt><dd><code>elyx css</code> 输出 <code>var(--prefix-token, fallback)</code>；<code>elyx tokens</code> 出 JSON；Vite 项目用 <code>@elyx-design/vite-plugin-tokens</code> 拿到<b>带类型</b>的 CSS 变量。非 Vite 框架需要自己接这一步。</dd>
+        <dt>响应式</dt><dd>不靠 media query，而靠 <code>@context</code> 轴：<code>appearance</code>(light/dark)、<code>lang</code>、<code>brand</code>、<code>media</code>(compact/wide)。<b>映射到真实断点属于语义翻译</b>，由 <code>elyx-code</code> skill 的概念映射表交给 agent 完成。</dd>
+        <dt>非 React 框架</dt><dd>CSS 与 token 导出是框架无关的，Vue/Svelte/Angular 都能用；但 code components 这条路<b>只有 React</b>，其余框架只能拿到 CSS 起点 + 层树。</dd>
+      </dl>
+      <h4 class="mini">适配判断</h4>
+      <ul class="clean">
+        <li><b>最适合</b>：React（尤其 Vite）+ 自有设计系统 + 走 PR review 的产品仓库；需要设计-代码双向锚定的场景。</li>
+        <li><b>不适合</b>：Vue/Svelte 重度项目（只用得上 CSS 导出这一半）、Tailwind-only 团队（没有 <code>@theme</code> 直出）、赶时间的纯视觉稿。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div data-t="doop">
+    <p class="tool-band"><span class="dot"></span>Doop · 框架无关的 HTML 交付，Tailwind 直出</p>
+    <div class="panel">
+      <dl class="kv">
+        <dt>产物精确形态</dt><dd>frame 是 sandbox iframe 里的真 HTML；组件在 <code>designs/components/</code> 下是 <b>三件套</b>（<code>button.html</code> 模板 / <code>button.css</code> 规则 / <code>button.json</code> 名称·描述·props），画布里用 <code>&lt;doop-use component="Button" label="Save"&gt;</code> 引用。</dd>
+        <dt>给代码的出口</dt><dd><code>doop expand</code> 把组件和 token <b>展开成一份可读、可直接转代码的文件</b>；<code>doop pull --ready --expand</code> 只取已审批的帧。<code>doop tokens pull --format css|tailwind|json|md</code>。</dd>
+        <dt>Tailwind</dt><dd><b>三者中唯一直出 Tailwind v4 <code>@theme</code> 块</b>的：<code>--color-*</code> / <code>--spacing-*</code> / <code>--radius-*</code> / <code>--font-*</code> 命名对齐，<code>bg-primary</code>、<code>rounded-card</code> 直接可用。</dd>
+        <dt>给 agent 的规范</dt><dd><code>styleguide.md</code>（token 表格 + <code>:root</code> CSS + 画布上所有风格指南）当作仓库 <code>DESIGN.md</code>；<code>doop guide</code> 内置「怎么在 Doop 里设计」的 agent 版说明；<code>doop inspect</code> 还能把布局问题当数据返回。</dd>
+        <dt>组件语义</dt><dd>组件有 props（字符串级），但没有类型系统；映射到你的 <code>&lt;Button variant="…"&gt;</code> 仍需 agent 判断。它也没有 React/Vue 语境，纯 HTML 视角。</dd>
+        <dt>非 Web 目标</dt><dd>导出有分层 PSD / Canva / <b>可编辑 Figma 图层</b>——那是给设计和市场用的，不是给 RN / SwiftUI 的代码通道。</dd>
+      </dl>
+      <h4 class="mini">适配判断</h4>
+      <ul class="clean">
+        <li><b>最适合</b>：Tailwind 技术栈（尤其 Tailwind v4）、多角色评审后交付、需要审批留痕、想自托管或要 HTML 兜底的团队。</li>
+        <li><b>不适合</b>：需要设计侧直接引用真实代码组件的团队（它不做；那是 Elyx 的能力）。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 04 -->
+<section>
+  <div class="sec-head"><span class="sec-num">04</span><h2>框架适配矩阵</h2></div>
+  <p class="muted" style="margin-bottom:18px">分数为主观推断（满分 5），依据是官方文档里是否存在对应的产物或通道，不是实测。</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>技术栈 / 目标</th><th>Cape</th><th>Elyx</th><th>Doop</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>React / Next（一般）</td>
+          <td><span class="sc lo" data-t="cape" style="--w:62%"><i></i><b>3.1</b></span></td>
+          <td><span class="sc hi" data-t="elyx" style="--w:96%"><i></i><b>4.8</b></span></td>
+          <td><span class="sc" data-t="doop" style="--w:80%"><i></i><b>4.0</b></span></td>
+        </tr>
+        <tr>
+          <td>React + 自有组件库</td>
+          <td><span class="sc lo" data-t="cape" style="--w:30%"><i></i><b>1.5</b><span style="font-weight:400;color:var(--ink-3)">　做不到，靠 agent 重写</span></span></td>
+          <td><span class="sc hi" data-t="elyx" style="--w:94%"><i></i><b>4.7</b></span></td>
+          <td><span class="sc lo" data-t="doop" style="--w:50%"><i></i><b>2.5</b></span></td>
+        </tr>
+        <tr>
+          <td>Vue / Svelte / Angular</td>
+          <td><span class="sc" data-t="cape" style="--w:70%"><i></i><b>3.5</b><span style="font-weight:400;color:var(--ink-3)">　HTML 结构天然接近 SFC</span></span></td>
+          <td><span class="sc lo" data-t="elyx" style="--w:66%"><i></i><b>3.3</b><span style="font-weight:400;color:var(--ink-3)">　只剩 CSS 那半</span></span></td>
+          <td><span class="sc" data-t="doop" style="--w:80%"><i></i><b>4.0</b></span></td>
+        </tr>
+        <tr>
+          <td>Tailwind 技术栈</td>
+          <td><span class="sc lo" data-t="cape" style="--w:40%"><i></i><b>2.0</b></span></td>
+          <td><span class="sc lo" data-t="elyx" style="--w:50%"><i></i><b>2.5</b><span style="font-weight:400;color:var(--ink-3)">　需先构建再 import</span></span></td>
+          <td><span class="sc hi" data-t="doop" style="--w:94%"><i></i><b>4.7</b><span style="font-weight:400;color:var(--ink-3)">　@theme 直出</span></span></td>
+        </tr>
+        <tr>
+          <td>静态 HTML / 邮件 / 营销页</td>
+          <td><span class="sc hi" data-t="cape" style="--w:92%"><i></i><b>4.6</b></span></td>
+          <td><span class="sc" data-t="elyx" style="--w:60%"><i></i><b>3.0</b></span></td>
+          <td><span class="sc hi" data-t="doop" style="--w:84%"><i></i><b>4.2</b></span></td>
+        </tr>
+        <tr>
+          <td>设计-代码长期一致（漂移治理）</td>
+          <td><span class="sc lo" data-t="cape" style="--w:24%"><i></i><b>1.2</b></span></td>
+          <td><span class="sc hi" data-t="elyx" style="--w:88%"><i></i><b>4.4</b></span></td>
+          <td><span class="sc" data-t="doop" style="--w:84%"><i></i><b>4.2</b></span></td>
+        </tr>
+        <tr>
+          <td>React Native / Flutter / SwiftUI</td>
+          <td><span class="sc lo" data-t="cape" style="--w:12%"><i></i><b>0.6</b></span></td>
+          <td><span class="sc lo" data-t="elyx" style="--w:24%"><i></i><b>1.2</b><span style="font-weight:400;color:var(--ink-3)">　可作预览，不产代码</span></span></td>
+          <td><span class="sc lo" data-t="doop" style="--w:24%"><i></i><b>1.2</b></span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note">
+    <b>三家共同的边界：</b>都只覆盖 Web。没有一家产出 React Native / SwiftUI / Flutter 代码，也没有一家能替你决定状态管理、数据获取、无障碍语义。
+    所谓「design-to-code」在这里的真实含义是：<b>把一个结构化的设计契约交给 agent，让它去写你框架的代码</b>——差异在于这个契约有多硬。
+  </div>
+</section>
+
+<!-- 05 -->
+<section>
+  <div class="sec-head"><span class="sec-num">05</span><h2>按你的技术栈选</h2></div>
+  <div class="verdict">
+    <div class="vcard" data-t="elyx">
+      <span class="tag">REACT + 设计系统 + PR 流程</span>
+      <h4>选 Elyx</h4>
+      <p>→ 真实 React 组件在画布上（root 组件 + colorScheme + adapter），<code>elyx css</code> 给类与 token 变量，Vite 插件给类型化 token，<code>meta.code</code> 双向链接让 agent 不用猜。</p>
+      <p class="muted">代价：新 DSL 学习成本；Tailwind 需要自建样式产物；非 Vite 需手接 token 管线。</p>
+    </div>
+    <div class="vcard" data-t="doop">
+      <span class="tag">TAILWIND + 多人评审 + 审批留痕</span>
+      <h4>选 Doop</h4>
+      <p>→ token 直出 Tailwind v4 <code>@theme</code>，<code>styleguide.md</code> 当 <code>DESIGN.md</code>，ready-for-dev 绑定版本，<code>doop expand</code> + GitHub PR 闭环。</p>
+      <p class="muted">代价：组件只有字符串 props，没有类型；AGPL；设计质量取决于 agent 写的 HTML。</p>
+    </div>
+    <div class="vcard" data-t="cape">
+      <span class="tag">快速出页面 / 静态站 / 小团队</span>
+      <h4>选 Cape</h4>
+      <p>→ frame 就是自包含 HTML + 内联 CSS，agent 一次读完，翻译成任何 Web 框架都不会跑偏；免费版本地无限调用。</p>
+      <p class="muted">代价：无组件、无设计系统（roadmap 仍在做）、无 Git、无签核；仅 macOS、Beta。</p>
+    </div>
+    <div class="vcard">
+      <span class="tag">非 WEB 目标（RN / Flutter / SwiftUI）</span>
+      <h4>三家都不解决</h4>
+      <p>只能用来看设计意图与交互，代码仍要手写或另找路径。Elyx 的 code component 能在画布上渲染 React 组件做预览，但那是设计侧的便利，不是产物。</p>
+      <p class="muted">若必须选：Cape 导出 PNG/SVG + 人工；Doop 导出可编辑 Figma 图层，交给原生端设计。</p>
+    </div>
+  </div>
+
+  <div class="note green">
+    <b>可以叠的用法：</b>Doop/Cape 做探索与方案对比（快、多人、无成本），定稿后把「意图」搬进 Elyx 沉淀成设计系统并与 React 实现锚定。这样 L1 的灵活性和 L2/L3 的严谨性都拿到了，代价是维护两套设计源。
+  </div>
+</section>
+
+<!-- 06 -->
+<section>
+  <div class="sec-head"><span class="sec-num">06</span><h2>五个容易被忽略的适配坑</h2></div>
+  <ul class="clean">
+    <li><b>「设计 HTML」不等于「生产 HTML」。</b>三者产出的都是视觉还原的 HTML：div 套 div、装饰性图片、没有语义 landmark。无障碍、键盘行为、表单语义仍要靠 agent 或人补。</li>
+    <li><b>类名是给画布用的，不是给你们的 CSS 架构用的。</b>Elyx 按层名给 class（<code>.productCard-title</code>），Cape 用短类名（<code>.track</code>），Doop 的类名由 agent 随手写。接进 BEM / CSS Modules / Tailwind 都要重命名一遍。</li>
+    <li><b>响应式是最容易被低估的一环。</b>Cape 是固定宽度 frame，Elyx 用 <code>@context media=compact/wide</code> 表达，Doop 靠 frame 宽度 + agent 写 media query。三家都没有「断点系统 → 你框架断点」的自动映射。</li>
+    <li><b>Tailwind 用户的错位感。</b>Elyx 与 Cape 的产物都是 CSS 声明，不是 utility class；只有 Doop 直出 <code>@theme</code>。反过来说，Doop 的 HTML 也不含 utility class，仍需 agent 转换。</li>
+    <li><b>组件映射是真正的分水岭。</b>只有 Elyx 能让「设计里的这个按钮」等于「代码里的那个 <code>&lt;Button&gt;</code>」。另外两家都停在「长得像」，agent 每次都要重新做一次判断，也就每次都可能判断不同。</li>
+  </ul>
+</section>
+
+<footer>
+  <h5>证据来源（抓取于 2026-12）</h5>
+  <ul>
+    <li><b>Cape</b> — <code>cape.so/llms.txt</code>（frame = 自包含 HTML + 内联 CSS）· <code>/docs/tools</code>（MCP 工具面）· <code>/roadmap</code>（Components / Design systems 仍在 Now）· <code>/docs/import-designs</code> · <code>/workflows</code></li>
+    <li><b>Elyx</b> — <code>/docs/design-system/code-components</code>（React root 组件、colorScheme、adapters、样式只读不构建、Tailwind 需预构建）· <code>/docs/design-system/contexts</code>（appearance/lang/brand/media 轴）· <code>/docs/ai/elyx-cli</code>（<code>elyx css</code>/<code>elyx tokens</code>/<code>elyx code convert</code>）· <code>/docs/projects/project-settings</code></li>
+    <li><b>Doop</b> — <code>/docs/cli</code>（组件三件套、<code>&lt;doop-use&gt;</code>、<code>doop expand</code>、<code>tokens pull --format</code>）· <code>/docs/tokens</code>（Tailwind v4 @theme、styleguide.md）· <code>/docs/handoff</code>（ready for dev）</li>
+  </ul>
+  <p style="margin:0 0 6px">评分为主观推断，非实测；协议、能力与价格随产品迭代变动，接入前以官网为准。</p>
+  <a class="back" href="cape-elyx-doop.html">← 回到总览：Cape / Elyx / Doop 对比</a>
+  <a class="back" style="color:var(--doop)" href="design-to-gpui-nsh.html">→ 非 Web 目标：GPUI / NSH 能直接用吗</a>
+</footer>
+
+</div>
+</body>
+</html>

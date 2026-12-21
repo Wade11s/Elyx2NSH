@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>没有 React，NSH 少了哪些特点</title>
+<style>
+  :root{
+    --bg:#FBF9F6; --surface:#FFF; --ink:#16150F; --ink-2:#4A4740; --ink-3:#7C776C;
+    --line:#E7E2D9; --line-strong:#D6CFC2;
+    --elyx:#4F46C8; --elyx-soft:#EEEDFB;
+    --nsh:#B4322B; --nsh-soft:#FBEBE9;
+    --ok:#0B7F63; --ok-bg:#E6F4F0;
+    --part:#B4720F; --part-bg:#FBEFDC;
+    --no:#A32B22; --no-bg:#FBE8E5;
+    --unk:#5C6B62; --unk-bg:#EDF1EE;
+    --code:#24231D; --radius:14px;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:400 16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Inter","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 28px 120px}
+  [data-t="elyx"]{--c:var(--elyx);--cs:var(--elyx-soft)}
+  [data-t="nsh"]{--c:var(--nsh);--cs:var(--nsh-soft)}
+
+  header.hero{padding:72px 0 40px;border-bottom:1px solid var(--line)}
+  .kicker{display:inline-flex;align-items:center;gap:8px;font:600 11.5px/1 var(--mono);
+    letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin:0 0 22px}
+  .kicker::before{content:"";width:26px;height:1px;background:var(--line-strong)}
+  h1{margin:0 0 18px;font-size:clamp(28px,4.2vw,44px);line-height:1.18;letter-spacing:-.02em;font-weight:680}
+  h1 em{font-style:normal;color:var(--ink-3)}
+  .lede{max-width:74ch;margin:0;font-size:17px;color:var(--ink-2)}
+  .lede b{color:var(--ink);font-weight:620}
+
+  .tldr{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:34px 0 0}
+  @media(max-width:860px){.tldr{grid-template-columns:1fr}}
+  .tc{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px}
+  .tc .h{font:600 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px}
+  .tc.lose .h{color:var(--no)} .tc.swap .h{color:var(--part)} .tc.gain .h{color:var(--ok)}
+  .tc p{margin:0 0 8px;font-size:14px;color:var(--ink-2)}
+  .tc p:last-child{margin:0}
+  .tc b{color:var(--ink);font-weight:640}
+
+  section{padding:56px 0 0}
+  .sec-head{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:26px}
+  .sec-num{font:600 12px/1 var(--mono);color:var(--ink-3);letter-spacing:.1em}
+  h2{margin:0;font-size:clamp(21px,2.6vw,28px);letter-spacing:-.015em;font-weight:660}
+  h3.blk{margin:30px 0 10px;font-size:16.5px}
+  p{margin:0 0 14px}
+  .muted{color:var(--ink-3);font-size:14px}
+  ul.clean{list-style:none;padding:0;margin:0 0 16px}
+  ul.clean li{position:relative;padding-left:20px;margin:0 0 9px;color:var(--ink-2)}
+  ul.clean li::before{content:"";position:absolute;left:4px;top:.72em;width:5px;height:5px;border-radius:50%;background:var(--line-strong)}
+  ul.clean li b{color:var(--ink);font-weight:600}
+
+  code{font:500 .875em/1.55 var(--mono);background:#F1EDE5;border:1px solid #E7E1D6;
+    padding:.1em .38em;border-radius:5px;color:#413C33;white-space:nowrap}
+  pre{background:var(--code);color:#E8E4DA;border-radius:11px;padding:16px 18px;overflow-x:auto;
+    margin:0 0 14px;font:500 12.5px/1.72 var(--mono)}
+  pre .c{color:#8A8577}
+  pre .k{color:#9FD8C0}
+  pre .s{color:#E6B98A}
+  pre .t{color:#A8C7F0}
+
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+  table{border-collapse:collapse;width:100%;min-width:780px;font-size:13.8px}
+  th,td{text-align:left;padding:11px 14px;vertical-align:top;border-bottom:1px solid var(--line)}
+  thead th{position:sticky;top:0;background:#F6F2EA;font:600 11.5px/1.25 var(--mono);
+    letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);border-bottom:1px solid var(--line-strong);z-index:2}
+  tbody tr:hover{background:#FCFAF5}
+  tbody tr:last-child td{border-bottom:none}
+  td:first-child{font-weight:600;white-space:nowrap}
+  td{color:var(--ink-2)} td b{color:var(--ink);font-weight:640}
+  td code{font-size:12px}
+
+  .tag{display:inline-block;font:700 10px/1 var(--mono);letter-spacing:.05em;
+    padding:3px 6px;border-radius:4px;white-space:nowrap}
+  .tag.ok{background:var(--ok-bg);color:var(--ok)}
+  .tag.part{background:var(--part-bg);color:var(--part)}
+  .tag.no{background:var(--no-bg);color:var(--no)}
+  .tag.unk{background:var(--unk-bg);color:var(--unk)}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:860px){.grid2{grid-template-columns:1fr}}
+  .box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+  .box h4{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px}
+  .box h4 .dot{width:8px;height:8px;border-radius:50%;background:var(--c)}
+  .box ul{list-style:none;margin:0;padding:0;font-size:14px}
+  .box ul li{padding-left:18px;position:relative;margin-bottom:8px;color:var(--ink-2)}
+  .box ul li::before{content:"—";position:absolute;left:0;color:var(--line-strong)}
+  .box ul li b{color:var(--ink);font-weight:620}
+
+  .note{background:#FFFDF6;border:1px solid #EDE3C8;border-left:3px solid #D6A93A;border-radius:11px;
+    padding:14px 18px;margin:18px 0;font-size:14.5px;color:#4E4530}
+  .note b{color:#3A3320}
+  .note.blue{background:#F7F6FF;border-color:#DCD8F5;border-left-color:var(--elyx);color:#37335C}
+  .note.red{background:#FDF4F2;border-color:#F0D6D1;border-left-color:var(--nsh);color:#4A2A26}
+  .note.green{background:#F1FAF7;border-color:#CBEAE0;border-left-color:var(--ok);color:#204A3E}
+
+  .quote{border-left:3px solid var(--line-strong);padding:2px 0 2px 16px;margin:16px 0;
+    color:var(--ink-2);font-size:15px}
+
+  footer{margin-top:60px;border-top:1px solid var(--line);padding-top:22px;font-size:13px;color:var(--ink-3)}
+  footer h5{margin:0 0 10px;font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase}
+  footer ul{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:5px}
+  footer code{white-space:normal;word-break:break-all}
+  .back{display:inline-block;margin:4px 12px 0 0;font-size:13px;color:var(--elyx)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <p class="kicker">Deep dive · 05</p>
+  <h1>没有 React<br><em>NSH 少的是"生态与 CSS 表达力"，不是"效果本身"</em></h1>
+  <p class="lede">
+    NSH 的 TSX <b>不能 import <code>react</code></b>（<code>nsh build</code> 直接失败），也没有 <code>window</code>/<code>document</code>/<code>localStorage</code>。
+    所以问题不是"少了几个特性"，而是<b>整条 React + DOM 的供应链被换掉了</b>：
+    拿走了 npm 生态与 CSS 全家桶，换来了原生视图、原生动效工具和平台变体。
+    下面按<b>「直接可得 / 需换实现 / 不可得」</b>三档拆清楚。
+  </p>
+
+  <div class="tldr">
+    <div class="tc lose">
+      <div class="h">真的少</div>
+      <p><b>React 组件生态</b>：Radix / shadcn-React / framer-motion / TanStack / react-hook-form / dnd-kit / recharts…</p>
+      <p><b>CSS 表达力</b>：filter、mix-blend、clip-path、mask、SVG 滤镜、复杂 keyframes、3D。</p>
+      <p><b>配套工具</b>：React DevTools、Storybook、Testing Library、Chromatic、Elyx code components。</p>
+    </div>
+    <div class="tc swap">
+      <div class="h">换实现</div>
+      <p><b>毛玻璃 → 原生材质</b>（<code>glassEffect</code> / <code>backdropFilter</code>）；<b>自定义绘制 → Shader</b>；<b>过渡/弹簧 → transitions / springs / LayoutAnimation</b>。</p>
+      <p><b>虚拟列表</b>：<code>List</code> 原生虚拟化，比 TanStack Virtual 更省事。</p>
+      <p><b>表单/状态</b>：纯 JS 库可用，React 绑定不可用。</p>
+    </div>
+    <div class="tc gain">
+      <div class="h">反而多出来</div>
+      <p><b>原生控件行为</b>：键盘、焦点、无障碍、原生滚动与编辑框。</p>
+      <p><b>平台变体</b>：<code>ios:</code> / <code>android:</code> / <code>web:</code>、<code>pt-[env(safe-area-inset-top)]</code>。</p>
+      <p><b>额外的目标形态</b>：TUI（字符 Cell + 终端色）；且 Rust 模式无 JS 引擎。</p>
+    </div>
+  </div>
+</header>
+
+<!-- 01 -->
+<section>
+  <div class="sec-head"><span class="sec-num">01</span><h2>三条硬边界（不是"要注意"，是"做不到"）</h2></div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>边界</th><th>具体表现</th><th>后果</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>不能 import react</td>
+          <td>裸包 <code>react</code>、<code>react-dom</code> 会被 <code>nsh build</code> / <code>nsh check</code> 直接判错；<code>useState</code>、<code>FlatList</code>、<code>StyleSheet</code> 从 <code>"nsh"</code> 里也拿不到。</td>
+          <td>所有以 React 为宿主的前提失效：hooks 心智、context provider 生态、React 版组件库、React 绑定型动画/表格/表单库。</td>
+        </tr>
+        <tr>
+          <td>没有 DOM</td>
+          <td>没有 <code>window</code> / <code>document</code> / <code>localStorage</code> / <code>structuredClone</code>。有的是 <code>fetch</code>、<code>WebSocket</code>、<code>crypto</code>、<code>performance</code>、timers、<code>requestAnimationFrame</code>、<code>queueMicrotask</code>；窗口尺寸用 <code>windowSize()</code>，持久化用异步 <code>Storage</code>。</td>
+          <td>以 DOM 为操作对象的库全部不可用（jQuery 式操作、DOM 测量、portal 库、canvas 绘图库、基于 DOM 的图表/富文本）。</td>
+        </tr>
+        <tr>
+          <td>没有 CSS 引擎</td>
+          <td><code>class</code> 只认 Tailwind v4 的固定 scale；未知静态类 = <code>nsh build</code> 的 warning 且<b>不生效</b>；运行期拼接的类只记一条日志。<code>style</code> 对象只开放少量属性（如 <code>borderRadius</code>、<code>borderCurve</code>、<code>glassEffect</code>、<code>backdropFilter</code>）。</td>
+          <td>没有样式表、没有级联、没有伪元素。"写一段 CSS 就有的效果"在这里必须<b>映射到一个已有类或一个原生能力</b>，否则静默失效。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="quote">换句话说：NSH 不是"没有 React 的 React"，而是<b>另一条渲染路径</b>——原生视图 + 固定样式词汇 + 原生动效。</div>
+</section>
+
+<!-- 02 -->
+<section>
+  <div class="sec-head"><span class="sec-num">02</span><h2>效果对照：哪些还在，哪些要换，哪些没了</h2></div>
+  <p class="muted" style="margin-bottom:16px">
+    <span class="tag ok">可得</span> 有对应物　
+    <span class="tag part">换实现</span> 要改写或走原生材质/Shader　
+    <span class="tag unk">需确认</span> 文档未覆盖，落地前必须实测　
+    <span class="tag no">不可得</span> 建议在设计阶段就删掉
+  </p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>设计稿里常见的"效果"</th><th>React/Web 里怎么来</th><th>NSH 里</th><th>备注</th></tr></thead>
+      <tbody>
+        <tr><td>hover / press / focus 态</td><td><code>:hover</code>、<code>active:</code></td><td><span class="tag ok">可得</span></td><td><code>hover:</code> <code>active:</code> <code>focus:</code> <code>focus-visible:</code> <code>disabled:</code> <code>dark:</code> 都有</td></tr>
+        <tr><td>过渡动画</td><td>CSS transition / framer-motion</td><td><span class="tag ok">可得</span></td><td>NSH 的 transitions，声明式</td></tr>
+        <tr><td>弹簧手感</td><td>framer-motion / react-spring</td><td><span class="tag ok">可得</span></td><td>原生 springs，参数是 motion token</td></tr>
+        <tr><td>布局变化动画（列表插入/重排）</td><td>Framer <code>layout</code> / View Transitions</td><td><span class="tag ok">可得</span></td><td><code>LayoutAnimation</code></td></tr>
+        <tr><td>逐帧/自定义绘制（进度环、波形、粒子）</td><td>canvas / SVG / WebGL</td><td><span class="tag part">换实现</span></td><td>走 <code>Shader</code>；这是能力平移，不是缺失</td></tr>
+        <tr><td>毛玻璃 / 模糊背景</td><td><code>backdrop-filter</code></td><td><span class="tag part">换实现</span></td><td>Apple 走 <code>glassEffect</code> 原生材质，其他平台用 <code>backdropFilter: "blur(20px)"</code> 回退；<b>观感与 Web 不同</b></td></tr>
+        <tr><td>超大圆角 / 连续曲率（squircle）</td><td><code>border-radius</code>（近似）</td><td><span class="tag ok">可得</span></td><td><code>borderCurve: "continuous"</code>，比 Web 更接近 iOS 观感</td></tr>
+        <tr><td>阴影层级</td><td><code>box-shadow</code> 任意</td><td><span class="tag part">换实现</span></td><td>只能落成有限档，必须收敛成 shadow token（2–3 档）</td></tr>
+        <tr><td>渐变（静态）</td><td><code>linear-gradient</code></td><td><span class="tag unk">需确认</span></td><td>先实测 <code>style</code> 支持的属性集；不行就 Shader 或切图</td></tr>
+        <tr><td>渐变 / 噪点动效</td><td>CSS 动画 + 伪元素</td><td><span class="tag part">换实现</span></td><td>Shader 是最稳的路径</td></tr>
+        <tr><td>滤镜（饱和度/色相/对比度）</td><td><code>filter:</code></td><td><span class="tag no">不可得</span></td><td>没有 filter 通道；用 Shader 重做或改素材</td></tr>
+        <tr><td>混合模式</td><td><code>mix-blend-mode</code></td><td><span class="tag no">不可得</span></td><td>同上</td></tr>
+        <tr><td>遮罩 / 裁切形状</td><td><code>clip-path</code>、<code>mask</code></td><td><span class="tag no">不可得</span></td><td>只能用圆角裁切；复杂形状要 Shader</td></tr>
+        <tr><td>SVG 滤镜发光 / 描边动画</td><td>SVG filter + stroke-dashoffset</td><td><span class="tag no">不可得</span></td><td>设计阶段就该去掉</td></tr>
+        <tr><td>3D 透视翻转</td><td><code>transform: rotateY()</code></td><td><span class="tag unk">需确认</span></td><td>若只有 2D transform，翻卡要用 Shader 或换交互</td></tr>
+        <tr><td>视差滚动</td><td>scroll listener / CSS</td><td><span class="tag part">换实现</span></td><td><code>requestAnimationFrame</code> + 滚动量手写</td></tr>
+        <tr><td>骨架屏 shimmer</td><td>CSS keyframes</td><td><span class="tag part">换实现</span></td><td>手写动画或 Shader</td></tr>
+        <tr><td>虚拟列表 / 无限滚动</td><td>TanStack Virtual</td><td><span class="tag ok">可得</span></td><td><code>List</code> 自带 <code>each</code> / <code>keyExtractor</code> / <code>refreshing</code>，原生虚拟化</td></tr>
+        <tr><td>拖拽排序</td><td>dnd-kit</td><td><span class="tag part">换实现</span></td><td>无 React 库，按手势 + <code>LayoutAnimation</code> 手写</td></tr>
+        <tr><td>图表（折线/柱状/热力）</td><td>recharts / visx / echarts</td><td><span class="tag part">换实现</span></td><td>自绘（Shader / 基础视图）或找 nshm 原生库</td></tr>
+        <tr><td>富文本编辑器</td><td>Tiptap / Lexical / Slate</td><td><span class="tag no">不可得</span></td><td>全是 DOM 依赖；只能做纯文本/轻量标记</td></tr>
+        <tr><td>日期选择器 / 日历</td><td>react-day-picker 等</td><td><span class="tag part">换实现</span></td><td>longbridge 未覆盖则自建（<code>Dialog</code> + 网格）</td></tr>
+        <tr><td>表单校验</td><td>react-hook-form + zod</td><td><span class="tag part">换实现</span></td><td><b>zod 本身可用</b>（纯 JS），只是没有 RHF 那层绑定</td></tr>
+        <tr><td>状态管理</td><td>Zustand / Jotai / Redux</td><td><span class="tag part">换实现</span></td><td>NSH 自带信号；<b>纯 JS 的 vanilla store 可用</b>，React 绑定不可用</td></tr>
+        <tr><td>路由</td><td>react-router / TanStack Router</td><td><span class="tag part">换实现</span></td><td>用 <code>NavStack</code> 与自有状态机</td></tr>
+        <tr><td>Dialog / Sheet / Popover / Toast / Tooltip</td><td>Radix / sonner</td><td><span class="tag ok">可得</span></td><td>longbridge 覆盖；<b>不要用 <code>View</code> 手搓 dropdown</b>——文档明说手搓的没有键盘与关闭行为</td></tr>
+        <tr><td>数据表格（排序/筛选）</td><td>TanStack Table</td><td><span class="tag part">换实现</span></td><td><code>DataTable</code> 给结构与外观，逻辑自己写</td></tr>
+        <tr><td>Lottie 动画</td><td>lottie-web</td><td><span class="tag unk">需确认</span></td><td>看是否有 nshm 原生播放器；否则逐帧图或 Shader</td></tr>
+        <tr><td>视频 / 音频播放</td><td><code>&lt;video&gt;</code></td><td><span class="tag unk">需确认</span></td><td>原生播放器可能通过 nshm；不要假设有</td></tr>
+        <tr><td>国际化</td><td>i18next</td><td><span class="tag part">换实现</span></td><td>无内置；纯 JS i18n 核心可用，绑定层要自己写</td></tr>
+        <tr><td>无障碍 labelled-by</td><td><code>aria-labelledby</code></td><td><span class="tag part">换实现</span></td><td>NSH 没有"labelled by"，要显式给 <code>accessibilityLabel</code></td></tr>
+        <tr><td>打印 / PDF / 邮件 HTML</td><td>浏览器</td><td><span class="tag no">不可得</span></td><td>不在能力范围内</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note">
+    <b>怎么读这张表：</b>真正"永远没有"的只有一小组 —— <b>CSS 滤镜、混合模式、遮罩、SVG 滤镜、DOM 型富文本、打印</b>。
+    其余大多是"换一条实现路径"，代价是<b>你得自己写</b>，而且必须用 NSH 的原子（token / 类 / Shader / spring），不能从网上抄一段 CSS。
+  </div>
+</section>
+
+<!-- 03 -->
+<section>
+  <div class="sec-head"><span class="sec-num">03</span><h2>生态上真正消失的那批东西</h2></div>
+  <div class="grid2">
+    <div class="box" data-t="nsh">
+      <h4><span class="dot"></span>按"依赖层"分类才好判断</h4>
+      <ul>
+        <li><b>纯 JS（无 DOM/React）</b>：可用。zod、date-fns、immer、nanoid、markdown 解析器这类，只要不碰 <code>window</code>/<code>document</code>。</li>
+        <li><b>React 绑定</b>：不可用。framer-motion、react-spring、TanStack（React 版）、react-hook-form、dnd-kit、Radix、shadcn-React。</li>
+        <li><b>DOM 依赖</b>：不可用。canvas 图表库、Tiptap/Lexical、html2canvas、任何做 DOM 测量的库。</li>
+        <li><b>原生能力替代</b>：longbridge（控件）、<code>Shader</code>（自绘）、springs / <code>LayoutAnimation</code>（动效）、<code>Storage</code> / <code>fetch</code>（IO）、nshm（Rust 侧能力，如解析、加解密、原生视图）。</li>
+      </ul>
+    </div>
+    <div class="box" data-t="nsh">
+      <h4><span class="dot"></span>工具链与协作面</h4>
+      <ul>
+        <li><b>React DevTools</b> → 无。用 <code>nsh run</code>、trace、<code>nsh test</code>。</li>
+        <li><b>Storybook / Chromatic 视觉回归</b> → 无。改为 <code>nsh test</code>（<code>app.press("label:…")</code>）+ 截图对照。</li>
+        <li><b>Testing Library / jsdom</b> → 无。NSH 自己的测试跑在真实渲染上，比 jsdom 更可信。</li>
+        <li><b>Elyx code components</b> → 无（要 React）。这就是上一页那条"致命坑"的另一面。</li>
+        <li><b>shadcn CLI / Figma Code Connect</b> → 无（React 产物）。只能借"token 命名"这一层。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="note red">
+    <b>最容易被低估的一条：</b>不是"少几个动画库"，而是<b>你失去了"抄一个现成实现"的能力</b>。
+    在 React 里做命令面板、拖拽、图表、富文本，默认动作是找一个库；在 NSH 里默认动作变成"用原生原子自己写，并接受它的行为约束"。
+    这直接影响排期，而不是只影响观感。
+  </div>
+</section>
+
+<!-- 04 -->
+<section>
+  <div class="sec-head"><span class="sec-num">04</span><h2>反过来：NSH 多出来的那些"效果"</h2></div>
+  <p>不提这一半会得出错误结论。没有 React 换来的不是纯损失：</p>
+  <div class="grid2">
+    <div class="box" data-t="nsh">
+      <h4><span class="dot"></span>原生行为即效果</h4>
+      <ul>
+        <li><b>真正的滚动与惯性</b>、原生输入框（输入法、选择、组合输入事件）、原生焦点环。</li>
+        <li><b>键盘可达</b>：Dialog / Popover / Sheet 自带键盘与关闭行为；手搓的控件会丢这些（文档明确警告）。</li>
+        <li><b>原生材质</b>：Apple 的 Liquid Glass 一类效果，Web 上无法等价复制。</li>
+      </ul>
+    </div>
+    <div class="box" data-t="nsh">
+      <h4><span class="dot"></span>一套代码多形态</h4>
+      <ul>
+        <li><b>平台变体直接写进类名</b>：<code>ios:</code> / <code>android:</code> / <code>web:</code>，加安全区 <code>pt-[env(safe-area-inset-top)]</code>。</li>
+        <li><b>TUI 目标</b>：字符 Cell + 终端色，同一套语义换渲染。</li>
+        <li><b>Rust 模式无 JS 引擎</b>：包体与启动开销的结构性优势。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 05 -->
+<section>
+  <div class="sec-head"><span class="sec-num">05</span><h2>这对"设计 → 实现"流程意味着什么</h2></div>
+  <p>回到 Elyx × NSH 那条线：<b>效果必须在设计阶段就被限定在可实现集合内</b>，否则实现侧不是"实现不了"，而是"静默做不出来"（类名不生效只是 warning）。所以契约里要加一份<b>效果白名单/黑名单</b>，而且它是设计评审的输入，不是实现阶段的补救。</p>
+
+<pre><span class="c">## DESIGN.md · 效果白名单（写进仓库，Elyx 的 agent 也读）</span>
+
+<span class="k">允许</span>（有对应物）：
+  过渡 / 弹簧 / 布局动画 / 圆角（含连续曲率）/ 阴影（3 档）
+  hover·press·focus·disabled·dark 五态
+  平台材质（毛玻璃）/ Shader 自绘 / 原生虚拟列表
+
+<span class="k">受控</span>（需登记 + 需实测）：
+  渐变、3D transform、Lottie、视频、自定义图表
+
+<span class="k">禁止</span>（不可得，评审直接打回）：
+  CSS filter（饱和度/色相/模糊链）
+  mix-blend-mode
+  clip-path / mask 异形裁切
+  SVG 滤镜（发光、噪点、描边动画）
+  DOM 型富文本、打印 / PDF / 邮件模板
+</pre>
+
+  <div class="note blue">
+    <b>为什么这一条最值钱：</b>它把"实现不了"从<b>开发期返工</b>提前到<b>设计期决策</b>。
+    上一页那张映射表解决"结构怎么翻"，这一张解决"效果能不能存在" —— 两张合起来，agent 才有稳定的落地空间。
+  </div>
+</section>
+
+<!-- 06 -->
+<section>
+  <div class="sec-head"><span class="sec-num">06</span><h2>结论</h2></div>
+  <ul class="clean">
+    <li><b>少的是三样：</b>React 组件生态、CSS 的表达力、基于 DOM/React 的工具链。三者都是"实现手段"，不是"用户能感知的最终效果"。</li>
+    <li><b>不少的是能力本身：</b>动效有原生工具（transitions / springs / LayoutAnimation / Shader），材质有原生通道（glassEffect），控件有 longbridge，多形态有平台变体与 TUI。</li>
+    <li><b>真正的成本是"自己写"：</b>拖拽、图表、富文本、命令面板、日历不再能"装一个库"，排期要按手写估。</li>
+    <li><b>对设计侧最实际的一条：</b>把 CSS 特有效果（滤镜 / 混合 / 遮罩 / SVG 滤镜）在设计评审就拦掉；把毛玻璃、阴影、圆角收敛成 token 档位。这些在 Elyx 里能画出来，但 NSH 里能不能长出来是另一回事。</li>
+  </ul>
+  <div class="note green">
+    <b>一句话：</b>没有 React，NSH 失去的是<b>一条现成的供应链</b>，不是<b>表现力</b>——
+    但凡是"只在浏览器里成立"的效果（滤镜、混合、遮罩、DOM 富文本），它就是真的没有了；这些必须在设计阶段就换成 NSH 的原子。
+  </div>
+</section>
+
+<footer>
+  <h5>依据</h5>
+  <ul>
+    <li><b>NSH 运行时边界</b> — <code>nsh</code> skill <code>references/tsx.md</code>：裸包 <code>react</code> / <code>fs</code> 会让 <code>nsh build</code> 失败；<code>useState</code>/<code>FlatList</code>/<code>StyleSheet</code> 无导出；全局只有 <code>fetch</code>/<code>WebSocket</code>/<code>crypto</code>/timers/<code>requestAnimationFrame</code> 等，<b>无 window / document / localStorage</b>；窗口尺寸 <code>windowSize()</code>，持久化 <code>Storage</code>（异步）。</li>
+    <li><b>样式与效果</b> — 同文件：<code>class</code> 为 Tailwind v4 固定 scale，未知静态类仅 warning 且不生效；<code>style</code> 开放少量属性（<code>borderRadius</code> / <code>borderCurve</code> / <code>glassEffect</code> / <code>backdropFilter</code>）；变体含 <code>hover:</code> <code>active:</code> <code>focus-visible:</code> <code>disabled:</code> <code>dark:</code> 断点 <code>ios:</code> <code>android:</code> <code>web:</code>；安全区 <code>pt-[env(safe-area-inset-top)]</code>。</li>
+    <li><b>动效与测试</b> — <code>nsh</code> skill：motion token、transitions / motions / springs / <code>LayoutAnimation</code> / <code>Shader</code>、reduced motion；<code>nsh test</code> 用 <code>app.press("label:…")</code>。手搓 dropdown 无键盘与关闭行为（文档明确列为警告项）。</li>
+    <li><b>组件库</b> — <code>nsh-longbridge</code>：Button / Field / Select / Dialog / DataTable / Toast 等；控件优先用库、不复制改样式、外观只通过 token / <code>ThemeScope</code> / 实例 <code>class</code>。</li>
+  </ul>
+  <p style="margin:0 0 6px">标「需确认」的项为文档未覆盖的能力（渐变、3D transform、Lottie、视频、SVG），落地前请以实际 NSH 版本实测为准。</p>
+  <a class="back" href="cape-elyx-doop.html">← 总览</a>
+  <a class="back" href="design-to-code-framework-fit.html">← Web 框架适配</a>
+  <a class="back" href="design-to-gpui-nsh.html">← GPUI / NSH 适配</a>
+  <a class="back" href="design-elyx-nsh-contract.html">← Elyx × NSH 契约</a>
+</footer>
+
+</div>
+</body>
+</html>

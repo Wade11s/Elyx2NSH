@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设计稿 → GPUI / NSH：能不能直接用？</title>
+<style>
+  :root{
+    --bg:#FBF9F6; --surface:#FFF; --ink:#16150F; --ink-2:#4A4740; --ink-3:#7C776C;
+    --line:#E7E2D9; --line-strong:#D6CFC2;
+    --cape:#D9611F; --cape-soft:#FDF0E7;
+    --elyx:#4F46C8; --elyx-soft:#EEEDFB;
+    --doop:#0B7F63; --doop-soft:#E6F4F0;
+    --gpui:#8A3FFC; --gpui-soft:#F3EBFF;
+    --nsh:#B4322B; --nsh-soft:#FBEBE9;
+    --code:#24231D; --radius:14px;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:400 16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Inter","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 28px 120px}
+  [data-t="cape"]{--c:var(--cape);--cs:var(--cape-soft)}
+  [data-t="elyx"]{--c:var(--elyx);--cs:var(--elyx-soft)}
+  [data-t="doop"]{--c:var(--doop);--cs:var(--doop-soft)}
+  [data-t="gpui"]{--c:var(--gpui);--cs:var(--gpui-soft)}
+  [data-t="nsh"]{--c:var(--nsh);--cs:var(--nsh-soft)}
+
+  header.hero{padding:72px 0 40px;border-bottom:1px solid var(--line)}
+  .kicker{display:inline-flex;align-items:center;gap:8px;font:600 11.5px/1 var(--mono);
+    letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin:0 0 22px}
+  .kicker::before{content:"";width:26px;height:1px;background:var(--line-strong)}
+  h1{margin:0 0 18px;font-size:clamp(29px,4.4vw,46px);line-height:1.16;letter-spacing:-.02em;font-weight:680}
+  h1 em{font-style:normal;color:var(--ink-3)}
+  .lede{max-width:72ch;margin:0;font-size:17px;color:var(--ink-2)}
+  .lede b{color:var(--ink);font-weight:620}
+
+  .answer{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:34px 0 0}
+  @media(max-width:800px){.answer{grid-template-columns:1fr}}
+  .acard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:20px 22px;border-top:3px solid var(--c)}
+  .acard h3{margin:0 0 2px;font-size:18px}
+  .acard .sub{font:500 11.5px/1.5 var(--mono);color:var(--ink-3);margin:0 0 12px;letter-spacing:.04em}
+  .acard p{margin:0 0 8px;font-size:14.5px;color:var(--ink-2)}
+  .acard p:last-child{margin:0}
+  .acard .big{font-size:15px;font-weight:640;color:var(--c)}
+
+  section{padding:56px 0 0}
+  .sec-head{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:26px}
+  .sec-num{font:600 12px/1 var(--mono);color:var(--ink-3);letter-spacing:.1em}
+  h2{margin:0;font-size:clamp(21px,2.6vw,28px);letter-spacing:-.015em;font-weight:660}
+  h3.blk{margin:30px 0 10px;font-size:16.5px}
+  h4.mini{margin:24px 0 8px;font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+  p{margin:0 0 14px}
+  .muted{color:var(--ink-3);font-size:14px}
+  ul.clean{list-style:none;padding:0;margin:0 0 16px}
+  ul.clean li{position:relative;padding-left:20px;margin:0 0 9px;color:var(--ink-2)}
+  ul.clean li::before{content:"";position:absolute;left:4px;top:.72em;width:5px;height:5px;border-radius:50%;background:var(--line-strong)}
+  ul.clean li b{color:var(--ink);font-weight:600}
+
+  code{font:500 .875em/1.55 var(--mono);background:#F1EDE5;border:1px solid #E7E1D6;
+    padding:.1em .38em;border-radius:5px;color:#413C33;white-space:nowrap}
+  pre{background:var(--code);color:#E8E4DA;border-radius:11px;padding:15px 17px;overflow-x:auto;
+    margin:0;font:500 12.5px/1.72 var(--mono)}
+  pre .c{color:#8A8577}
+  pre .k{color:#9FD8C0}
+  pre .s{color:#E6B98A}
+  pre .t{color:#A8C7F0}
+
+  .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0 0 18px}
+  @media(max-width:960px){.cols{grid-template-columns:1fr}}
+  .col{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .col .cap{display:flex;justify-content:space-between;align-items:center;gap:8px;
+    padding:10px 14px;border-bottom:1px solid var(--line);font:600 11.5px/1 var(--mono);letter-spacing:.06em}
+  .col .cap span:last-child{color:var(--ink-3);font-weight:500;letter-spacing:0;font-size:11px}
+  .col[data-t] .cap span:first-child{color:var(--c)}
+  .col pre{border-radius:0;min-height:250px}
+
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+  table{border-collapse:collapse;width:100%;min-width:820px;font-size:13.8px}
+  th,td{text-align:left;padding:12px 15px;vertical-align:top;border-bottom:1px solid var(--line)}
+  thead th{position:sticky;top:0;background:#F6F2EA;font:600 11.5px/1.25 var(--mono);
+    letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);border-bottom:1px solid var(--line-strong);z-index:2}
+  tbody tr:hover{background:#FCFAF5}
+  tbody tr:last-child td{border-bottom:none}
+  td:first-child{font-weight:600;white-space:nowrap}
+  td{color:var(--ink-2)} td b{color:var(--ink);font-weight:640}
+  td code{font-size:12px}
+
+  .map th:nth-child(2){color:var(--ink-3)}
+  .map th:nth-child(3){color:var(--gpui)}
+  .map th:nth-child(4){color:var(--nsh)}
+  .map td:nth-child(2) code{background:#F4F1EA}
+
+  .sc{display:inline-flex;align-items:center;gap:6px;font:600 11.5px/1 var(--mono)}
+  .sc i{width:40px;height:6px;border-radius:99px;background:#F1EDE5;position:relative;display:inline-block}
+  .sc i::after{content:"";position:absolute;inset:0;border-radius:99px;background:var(--c);width:var(--w);opacity:.9}
+  .sc b{color:var(--ink-2);font-weight:600}
+
+  .note{background:#FFFDF6;border:1px solid #EDE3C8;border-left:3px solid #D6A93A;border-radius:11px;
+    padding:14px 18px;margin:18px 0;font-size:14.5px;color:#4E4530}
+  .note b{color:#3A3320}
+  .note.blue{background:#F7F6FF;border-color:#DCD8F5;border-left-color:var(--elyx);color:#37335C}
+  .note.green{background:#F1FAF7;border-color:#CBEAE0;border-left-color:var(--doop);color:#204A3E}
+  .note.purple{background:#F9F5FF;border-color:#E2D5FA;border-left-color:var(--gpui);color:#332453}
+
+  .liar{display:inline-block;font:600 10px/1 var(--mono);letter-spacing:.06em;padding:2px 6px;
+    border-radius:4px;background:#F3EFE6;color:#8A8272;margin-left:6px;vertical-align:1px}
+  .liar.warn{background:#FBEEDC;color:#8A5A18}
+
+  .steps{counter-reset:s;display:grid;gap:10px;margin:0 0 8px}
+  .stp{display:grid;grid-template-columns:34px 1fr;gap:14px;background:var(--surface);
+    border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .stp .n{counter-increment:s;font:600 11px/1 var(--mono);color:var(--ink-3);
+    border:1px solid var(--line);border-radius:50%;width:26px;height:26px;
+    display:flex;align-items:center;justify-content:center}
+  .stp .n::before{content:counter(s)}
+  .stp .b{font-size:14.5px;color:var(--ink-2);min-width:0}
+  .stp .b b{color:var(--ink)}
+  .stp .b code{font-size:12px}
+
+  footer{margin-top:60px;border-top:1px solid var(--line);padding-top:22px;font-size:13px;color:var(--ink-3)}
+  footer h5{margin:0 0 10px;font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase}
+  footer ul{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:5px}
+  footer code{white-space:normal;word-break:break-all}
+  .back{display:inline-block;margin:4px 12px 0 0;font-size:13px;color:var(--elyx)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <p class="kicker">Deep dive · 03</p>
+  <h1>设计稿 → GPUI / NSH<br><em>能不能"直接用"？</em></h1>
+  <p class="lede">
+    答案分两半：<b>直接产出代码 —— 三家都做不到，而且不是暂时做不到</b>（GPUI 与 NSH 都没有 HTML/CSS 运行时）；
+    <b>但高效落地 —— 可以，而且比想象中顺</b>，因为 GPUI 和 NSH 的样式语汇本身就是 Tailwind 形状的。
+  </p>
+
+  <div class="answer">
+    <div class="acard" data-t="gpui">
+      <h3>GPUI</h3>
+      <p class="sub">ZED INDUSTRIES · RUST · TAFFY 布局 · GPU 渲染</p>
+      <p class="big">不能直接用。迁移是"重写"，但布局语义可对齐。</p>
+      <p>官方文档自己的说法是「<i>If you've used React &amp; Tailwind, GPUI will feel familiar</i>」：<code>div().flex().gap_4().px_5().bg(rgb(..)).rounded(px(6.))</code>。没有类名、没有级联、没有 CSS 文件。</p>
+      <p>设计工具给的是 DOM 树 + CSS 声明，GPUI 要的是 Rust 元素树 + builder 链。<b>搬家的是数值和结构，不是代码。</b></p>
+    </div>
+    <div class="acard" data-t="nsh">
+      <h3>NSH（Native Shell）</h3>
+      <p class="sub">TSX / RUST · 原生视图 · TAILWIND V4 SCALE 原生解析</p>
+      <p class="big">不能直接用，但语义距离最短 —— 尤其 TSX 模式。</p>
+      <p>NSH 的 <code>class</code> <b>就是 Tailwind v4 的 scale，由引擎原生解析</b>；语义 token 是 shadcn 风格（<code>bg-background</code> / <code>bg-primary</code> / <code>border-border</code> / <code>rounded-(--radius)</code>）。Rust 侧则是 <code>.flex_1().gap_4().bg(theme().primary)</code>。</p>
+      <p>换句话说：<b>设计工具的 HTML/Tailwind 产物，与 NSH 共用同一套词汇表</b>，只是宿主语言换了。</p>
+    </div>
+  </div>
+</header>
+
+<!-- 01 -->
+<section>
+  <div class="sec-head"><span class="sec-num">01</span><h2>先说清楚"不能直接用"的原因</h2></div>
+  <ul class="clean">
+    <li><b>没有 CSS。</b>GPUI 与 NSH 都不跑浏览器引擎，没有 DOM、没有级联、没有样式表、没有伪元素。Cape 的"内联 CSS"、Doop 的 <code>iframe</code>、Elyx 的 <code>elyx css</code> 输出，全都找不到加载位置。</li>
+    <li><b>没有类名到样式的运行期解析</b>（GPUI）。NSH 的 <code>class</code> 是编译/加载期解析的固定 scale，不是任意 CSS —— 所以你不可能把一整份导出的样式表塞进去。</li>
+    <li><b>组件不是 HTML 元素。</b>GPUI 的组件是 struct + <code>impl Render</code> + <code>Context&lt;T&gt;</code> 状态模型；NSH 的组件是 TSX 函数或 Rust builder，带信号/响应式。设计工具里的"组件"是视觉分组，二者没有对应关系。</li>
+    <li><b>交互与状态为零。</b>hover / pressed / focus / disabled 在 GPUI 是 <code>.hover(|s| …)</code>、NSH 是 <code>hover:</code> / <code>active:</code> 变体。设计工具里只有 Elyx 的 <code>@variant</code>、Doop 的 prototype 属性勉强表达，Cape 完全空白。</li>
+    <li><b>动效没有承载物。</b>NSH 的 Design Guides 明确要求先写 motion inventory（时长/缓动/距离/缩放）；三家设计工具里没有一个产出可迁移的动效数据。</li>
+  </ul>
+  <div class="note purple">
+    <b>但有个真正的利好：布局引擎同源。</b>GPUI 用 Taffy（flexbox），NSH 用 flex + Tailwind scale。也就是说
+    <b>设计稿里"用什么排布"这一层是可以机械转换的</b>，只要设计产物保留的是 stack/grid 语义，而不是一堆绝对定位的矩形。
+  </div>
+</section>
+
+<!-- 02 -->
+<section>
+  <div class="sec-head"><span class="sec-num">02</span><h2>同一张卡片的三种写法</h2></div>
+  <p class="muted" style="margin-bottom:18px">左右对比看：从设计产物到 GPUI / NSH，动的是什么。第三列 NSH 用的是文档里的实际写法。</p>
+  <div class="cols">
+    <div class="col" data-t="elyx">
+      <div class="cap"><span>设计产物（Elyx 示意）</span><span>结构化</span></div>
+<pre><span class="c"># .elyx — 语义与数值都在</span>
+frame Track {
+  layout: { stack: { direction: .row,
+    item-gap: Spacing.sm, align: .center } }
+  padding: Spacing.md
+  background: Colors.surface
+  corners: Radius.card
+  text Title { "Crest", style: Type.body }
+  text Artist { "Linden Hale",
+    style: Type.caption }
+}
+
+<span class="c"># elyx css --format json 给出</span>
+<span class="c">#   target + declarations</span>
+<span class="c"># elyx tokens 给出数值与角色</span></pre>
+    </div>
+    <div class="col" data-t="gpui">
+      <div class="cap"><span>GPUI</span><span>Rust builder</span></div>
+<pre>div()
+    .flex()
+    .items_center()
+    .gap_2()
+    .p_3()
+    .rounded(px(14.))
+    .bg(cx.theme().colors.surface)
+    .child(
+        div().flex().flex_col().gap_1()
+            .child(text("Crest")
+                .text_sm().font_weight(FontWeight::SEMIBOLD)
+                .text_color(cx.theme().colors.foreground))
+            .child(text("Linden Hale")
+                .text_xs()
+                .text_color(cx.theme().colors.muted_foreground)),
+    )
+<span class="c">// 布局来自 Taffy，样式全在 builder 链上</span></pre>
+    </div>
+    <div class="col" data-t="nsh">
+      <div class="cap"><span>NSH（TSX）</span><span>Tailwind v4 scale</span></div>
+<pre><span class="t">&lt;View</span> <span class="k">class</span>=<span class="s">"flex-row items-center
+  gap-2 p-3 rounded-(--radius)
+  bg-card"</span><span class="t">&gt;</span>
+  <span class="t">&lt;View</span> <span class="k">class</span>=<span class="s">"flex-col gap-1"</span><span class="t">&gt;</span>
+    <span class="t">&lt;Text</span> <span class="k">class</span>=<span class="s">"text-sm font-semibold
+      text-card-foreground"</span><span class="t">&gt;</span>
+      Crest
+    <span class="t">&lt;/Text&gt;</span>
+    <span class="t">&lt;Text</span> <span class="k">class</span>=<span class="s">"text-xs
+      text-muted-foreground"</span><span class="t">&gt;</span>
+      Linden Hale
+    <span class="t">&lt;/Text&gt;</span>
+  <span class="t">&lt;/View&gt;</span>
+<span class="t">&lt;/View&gt;</span>
+
+<span class="c">// Rust 侧：.flex_1().gap_2().p_3()</span>
+<span class="c">//   .bg(theme().card)</span></pre>
+    </div>
+  </div>
+  <div class="note green">
+    <b>密度差异：</b>设计产物里 6 行声明，落到 GPUI / NSH 都变成 6–8 个 API 调用，这是可以机械映射的；
+    真正跑偏的是<b>结构</b>——设计里的 <code>div</code> 套 <code>div</code> 到 Rust 里必须变成具名组件，否则代码里会出现五层闭包嵌套。
+  </div>
+</section>
+
+<!-- 03 -->
+<section>
+  <div class="sec-head"><span class="sec-num">03</span><h2>映射对照表（可直接当规范用）</h2></div>
+  <p class="muted" style="margin-bottom:18px">这张表就是「让 agent 稳定落地」的关键：把它写进 <code>AGENTS.md</code>，等价于 Elyx 给 Web 的 <code>elyx-code</code> skill，但目标是 GPUI / NSH。</p>
+  <div class="tbl-wrap">
+    <table class="map">
+      <thead><tr><th>设计产物里的东西</th><th>CSS / Tailwind 等价</th><th>GPUI</th><th>NSH</th></tr></thead>
+      <tbody>
+        <tr><td>横向堆叠</td><td><code>display:flex</code> / <code>flex-row</code></td><td><code>.flex()</code></td><td><code>class="flex"</code> 或 <code>flex-row</code><span class="liar warn">View 默认纵向</span></td></tr>
+        <tr><td>纵向堆叠</td><td><code>flex-col</code></td><td>默认纵向 / <code>.flex_col()</code></td><td><code>flex-col</code>（默认即此）</td></tr>
+        <tr><td>间距 gap</td><td><code>gap-2</code> = 8px</td><td><code>.gap_2()</code></td><td><code>gap-2</code></td></tr>
+        <tr><td>内边距</td><td><code>px-4 py-2</code></td><td><code>.px_4().py_2()</code></td><td><code>px-4 py-2</code></td></tr>
+        <tr><td>背景（语义色）</td><td><code>bg-surface</code> / <code>--color-surface</code></td><td><code>.bg(cx.theme().colors.surface)</code></td><td><code>bg-card</code> / <code>theme().card</code></td></tr>
+        <tr><td>文字色（语义）</td><td><code>text-foreground</code></td><td><code>.text_color(cx.theme().colors.foreground)</code></td><td><code>text-foreground</code></td></tr>
+        <tr><td>圆角（token）</td><td><code>rounded-(--radius)</code></td><td><code>.rounded(px(14.))</code><span class="liar">无 token，需常量</span></td><td><code>rounded-(--radius)</code></td></tr>
+        <tr><td>边框</td><td><code>border border-border</code></td><td><code>.border_1().border_color(..)</code></td><td><code>border border-border</code></td></tr>
+        <tr><td>字号 / 字重</td><td><code>text-sm font-semibold</code></td><td><code>.text_sm().font_weight(..)</code></td><td><code>text-sm font-semibold</code></td></tr>
+        <tr><td>hover 态</td><td><code>hover:bg-…</code></td><td><code>.hover(|s| s.bg(..))</code></td><td><code>hover:bg-…</code> / <code>.hover(..)</code></td></tr>
+        <tr><td>pressed 态</td><td><code>active:opacity-80</code></td><td><code>.active(|s| ..)</code></td><td><code>active:opacity-80</code></td></tr>
+        <tr><td>绝对定位（避开）</td><td><code>absolute left-0 top-0</code></td><td><code>.absolute().left_0().top_0()</code><span class="liar warn">局部可用</span></td><td><code>absolute</code><span class="liar warn">逐项确认</span></td></tr>
+        <tr><td>断点 / 媒体查询</td><td><code>@media</code>、<code>md:</code></td><td>无对应物：读窗口尺寸自己分支</td><td>有：类名断点 + <code>ios:</code> / <code>android:</code> / <code>web:</code> 平台变体</td></tr>
+        <tr><td>阴影 / 毛玻璃</td><td><code>shadow-lg</code> <code>backdrop-blur</code></td><td><code>.shadow_lg()</code>；模糊需自绘</td><td><code>shadow-lg</code>；模糊走 Shader</td></tr>
+        <tr><td>渐变</td><td><code>linear-gradient</code></td><td><code>.linear_gradient(..)</code></td><td>需确认支持的子集</td></tr>
+        <tr><td>动效</td><td><code>transition / keyframes</code></td><td>手写动画（帧驱动）</td><td>motion token + spring / LayoutAnimation</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note">
+    <b>两个最容易踩的坑：</b>① GPUI 没有 token 概念在圆角/间距上（<code>px(14.)</code> 是字面量），token 语义必须由你封成常量或 <code>theme()</code> 扩展；
+    ② NSH 的 <code>View</code> <b>默认是纵向</b>，HTML 里 <code>display:flex</code> 默认横向——把 HTML 直接按类名搬过去会出现整片布局反了。
+  </div>
+</section>
+
+<!-- 04 -->
+<section>
+  <div class="sec-head"><span class="sec-num">04</span><h2>三家产物对 GPUI / NSH 的实际可用度</h2></div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>工具</th><th>真正能拿到的中间产物</th><th>对 GPUI</th><th>对 NSH</th></tr></thead>
+      <tbody>
+        <tr>
+          <td data-t="cape">Cape</td>
+          <td>自包含 HTML + 内联 CSS（可提取 CSS 变量）；<code>get_screenshot</code> / <code>export_frame</code> 出参考图。无组件、无设计系统（roadmap 仍在做）。</td>
+          <td><span class="sc" data-t="cape" style="--w:36%"><i></i><b>1.8</b></span><br><span class="muted" style="font-size:12.5px">要先把内联 CSS 拆成声明，再逐条映射；结构靠猜。</span></td>
+          <td><span class="sc" data-t="cape" style="--w:50%"><i></i><b>2.5</b></span><br><span class="muted" style="font-size:12.5px">CSS → Tailwind 类还有一跳，但目标词汇明确。</span></td>
+        </tr>
+        <tr>
+          <td data-t="elyx">Elyx</td>
+          <td><b>最优 IR</b>：<code>elyx tree</code>（stack/grid + constraints + token 绑定）、<code>elyx css --format json</code>（每条规则带 <code>target</code> 与 declarations）、<code>elyx tokens</code> JSON、<code>elyx render</code> PNG 基准图。React code components 与 GPUI/NSH 无关。</td>
+          <td><span class="sc" data-t="elyx" style="--w:48%"><i></i><b>2.4</b></span><br><span class="muted" style="font-size:12.5px">GPUI 要精确数值，Elyx 恰好给的是数值 + 语义，反而最好用。</span></td>
+          <td><span class="sc" data-t="elyx" style="--w:56%"><i></i><b>2.8</b></span><br><span class="muted" style="font-size:12.5px">两个 hop（declarations → class），但声明的名称与 Tailwind 一致。</span></td>
+        </tr>
+        <tr>
+          <td data-t="doop">Doop</td>
+          <td>真 HTML + 组件三件套（<code>.html/.css/.json</code>，带 props 名）+ <b>Tailwind v4 <code>@theme</code></b> + <code>styleguide.md</code> + <code>doop expand</code> 展开产物 + 版本绑定审批。</td>
+          <td><span class="sc" data-t="doop" style="--w:44%"><i></i><b>2.2</b></span><br><span class="muted" style="font-size:12.5px">@theme 对 GPUI 无用，但组件 props 名能对上 Rust 组件参数。</span></td>
+          <td><span class="sc" data-t="doop" style="--w:62%"><i></i><b>3.1</b></span><br><span class="muted" style="font-size:12.5px"><b>语义距离最短</b>：@theme ↔ NSH theme roles，都是 Tailwind v4。</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note blue">
+    <b>一个反直觉的结论：</b>对 Web 框架最强的 Elyx，在 GPUI 上反而和 Doop 打成平手甚至更好——因为 GPUI 要的不是"页面"，
+    而是<b>能够逐项翻译的结构与数值</b>，而 <code>elyx tree</code> / <code>elyx css --format json</code> 正好是这种东西。
+    而对 NSH，Doop 的 Tailwind <code>@theme</code> 是最贴近的单一产物。
+  </div>
+</section>
+
+<!-- 05 -->
+<section>
+  <div class="sec-head"><span class="sec-num">05</span><h2>那到底怎么用才划算</h2></div>
+  <div class="steps">
+    <div class="stp"><div class="n"></div><div class="b"><b>建立 token 中转层（唯一能一次性自动化的事）。</b>
+      设计 token → 一份 JSON → GPUI 的 theme 常量 / NSH 的 <code>nsh.json</code> theme roles（<code>bg-up</code> / <code>token("up")</code> 会自动生成）。
+      Elyx 用 <code>elyx tokens</code>，Doop 用 <code>doop tokens pull --format json</code>；命名按<b>角色</b>而不是色值，否则换肤时全线崩。</div></div>
+    <div class="stp"><div class="n"></div><div class="b"><b>把映射表写进仓库的 <code>AGENTS.md</code>。</b>
+      即上一节那张表。这是「第 4 步为什么能稳」的全部原因：没有这张表，agent 每次都会用不同的方式翻同一个布局。</div></div>
+    <div class="stp"><div class="n"></div><div class="b"><b>用截图做闭环，而不是用代码做一次翻译。</b>
+      <code>elyx render</code> / <code>doop screenshot</code> / Cape <code>get_screenshot</code> 都能出基准图；GPUI 与 NSH 都能对运行中的窗口截图。
+      让 agent 反复比对，比让它"一次写对"可靠得多。NSH 的 Design Guides 本来就把这条写成流程（finishing checklist 跑截图）。</div></div>
+    <div class="stp"><div class="n"></div><div class="b"><b>先建 <code>ui</code> 层组件，再谈页面。</b>
+      GPUI / NSH 的正确落地单位是"带 API 的组件"，不是"一个屏幕的元素树"。设计工具产出的屏幕只能当<b>组件的组合示意</b>，
+      让 agent 先把 Card / Row / Button 抽出来，再拼屏幕，否则每屏都会重复一遍闭包。</div></div>
+    <div class="stp"><div class="n"></div><div class="b"><b>接受"退化清单"。</b>
+      毛玻璃、复杂阴影、伪元素装饰、CSS 动画曲线——在 GPUI/NSH 里要么换实现要么删。把这些在设计评审时就标出来，比在 Rust 里才发现便宜得多。</div></div>
+  </div>
+</section>
+
+<!-- 06 -->
+<section>
+  <div class="sec-head"><span class="sec-num">06</span><h2>结论</h2></div>
+  <div class="answer">
+    <div class="acard" data-t="nsh">
+      <h3>NSH</h3>
+      <p class="sub">选谁最省事</p>
+      <p><b>Doop</b>（<code>@theme</code> 直出 ↔ NSH theme roles）或 <b>Elyx</b>（结构化树 + token 数值）。
+      因为 NSH 的 <code>class</code> 就是 Tailwind v4 scale，语义 token 是 shadcn 命名，<b>它几乎是这三家 Web 产物的"原生宿主"</b>。</p>
+      <p class="muted">TSX 模式比 Rust 模式省一档：类名字符串可以直接搬，Rust 要换成 builder 链。</p>
+    </div>
+    <div class="acard" data-t="gpui">
+      <h3>GPUI</h3>
+      <p class="sub">选谁最省事</p>
+      <p><b>Elyx</b>。理由不是"它支持 GPUI"（都不支持），而是 <code>elyx css --format json</code> 与 <code>elyx tokens</code>
+      给的是<b>逐条 declaration + target + 数值</b>，这正是手写 builder 链需要的输入；<code>elyx render</code> 再给视觉基准。</p>
+      <p class="muted">别指望 Cape 的内联 CSS 一步到位：它没有 token 语义，也没有组件，落地成本最高。</p>
+    </div>
+  </div>
+  <div class="note purple" style="margin-top:22px">
+    <b>一句话：</b>把这三款工具当"<b>token 与结构的来源 + 视觉基准</b>"，而不是代码来源。
+    在 Web 里 design-to-code 是「翻译一次」；在 GPUI / NSH 里它永远是「<b>按规范重新实现，并用截图验收</b>」——
+    这个差别不会因为换一款设计工具而消失。
+  </div>
+</section>
+
+<footer>
+  <h5>依据</h5>
+  <ul>
+    <li><b>GPUI</b> — <code>gpui.rs</code> 首页：Tailwind 风格 builder API（<code>.flex().gap_4().px_5().bg(rgb(..)).rounded(px(6.))</code>）、<code>impl Render</code> 状态模型、无虚拟 DOM、Taffy 布局；平台 macOS / Windows / Linux / Web / iOS(实验)。</li>
+    <li><b>NSH</b> — 本地 <code>nsh</code> skill 与 <code>references/tsx.md</code>：<code>class</code> 即 Tailwind v4 scale 原生解析；shadcn 语义 token（<code>bg-background</code> / <code>rounded-(--radius)</code>）；<code>View</code> 默认纵向；Rust 侧 <code>.flex_1().gap_4().bg(theme().primary)</code>；theme roles 在 <code>nsh.json</code> 定义并生成 <code>bg-&lt;role&gt;</code> 与类型化 <code>token()</code>；Design Guides 要求 motion token 与截图验收。</li>
+    <li><b>设计工具侧</b> — 见前两页：Cape（自包含 HTML + 内联 CSS、无组件）、Elyx（<code>elyx tree</code> / <code>elyx css --format json</code> / <code>elyx tokens</code>）、Doop（<code>@theme</code> / <code>styleguide.md</code> / <code>doop expand</code>）。</li>
+  </ul>
+  <p style="margin:0 0 6px">评分与"待确认"标记为主观推断与文档未覆盖处，落地前请以实际框架版本验证。</p>
+  <a class="back" href="cape-elyx-doop.html">← 总览</a>
+  <a class="back" href="design-to-code-framework-fit.html">← Web 框架适配深挖</a>
+  <a class="back" style="color:var(--nsh)" href="design-elyx-nsh-contract.html">→ 同项目共存：Elyx × NSH 契约</a>
+</footer>
+
+</div>
+</body>
+</html>

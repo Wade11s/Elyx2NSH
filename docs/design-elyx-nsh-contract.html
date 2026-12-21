@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elyx × NSH（+ nsh-longbridge）同项目共存契约</title>
+<style>
+  :root{
+    --bg:#FBF9F6; --surface:#FFF; --ink:#16150F; --ink-2:#4A4740; --ink-3:#7C776C;
+    --line:#E7E2D9; --line-strong:#D6CFC2;
+    --elyx:#4F46C8; --elyx-soft:#EEEDFB;
+    --nsh:#B4322B; --nsh-soft:#FBEBE9;
+    --ok:#0B7F63; --warn:#B4720F; --bad:#A32B22;
+    --code:#24231D; --radius:14px;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:400 16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Inter","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 28px 120px}
+  [data-t="elyx"]{--c:var(--elyx);--cs:var(--elyx-soft)}
+  [data-t="nsh"]{--c:var(--nsh);--cs:var(--nsh-soft)}
+
+  header.hero{padding:72px 0 40px;border-bottom:1px solid var(--line)}
+  .kicker{display:inline-flex;align-items:center;gap:8px;font:600 11.5px/1 var(--mono);
+    letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin:0 0 22px}
+  .kicker::before{content:"";width:26px;height:1px;background:var(--line-strong)}
+  h1{margin:0 0 18px;font-size:clamp(28px,4.2vw,44px);line-height:1.18;letter-spacing:-.02em;font-weight:680}
+  h1 em{font-style:normal;color:var(--ink-3)}
+  .lede{max-width:74ch;margin:0;font-size:17px;color:var(--ink-2)}
+  .lede b{color:var(--ink);font-weight:620}
+
+  .split{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:stretch;margin:34px 0 0}
+  @media(max-width:820px){.split{grid-template-columns:1fr}}
+  .side{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 20px;border-top:3px solid var(--c)}
+  .side h3{margin:0 0 4px;font-size:17px}
+  .side .sub{font:500 11.5px/1.5 var(--mono);color:var(--ink-3);margin:0 0 12px;letter-spacing:.04em}
+  .side ul{list-style:none;margin:0;padding:0;font-size:14px;color:var(--ink-2)}
+  .side ul li{padding-left:16px;position:relative;margin-bottom:7px}
+  .side ul li::before{content:"·";position:absolute;left:4px;color:var(--c);font-weight:800}
+  .mid{display:flex;align-items:center;justify-content:center;font:600 11px/1.4 var(--mono);
+    color:var(--ink-3);text-align:center;letter-spacing:.08em;padding:0 6px}
+  @media(max-width:820px){.mid{padding:6px 0}}
+
+  section{padding:56px 0 0}
+  .sec-head{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:26px}
+  .sec-num{font:600 12px/1 var(--mono);color:var(--ink-3);letter-spacing:.1em}
+  h2{margin:0;font-size:clamp(21px,2.6vw,28px);letter-spacing:-.015em;font-weight:660}
+  h3.blk{margin:30px 0 10px;font-size:16.5px}
+  p{margin:0 0 14px}
+  .muted{color:var(--ink-3);font-size:14px}
+
+  ul.clean{list-style:none;padding:0;margin:0 0 16px}
+  ul.clean li{position:relative;padding-left:20px;margin:0 0 9px;color:var(--ink-2)}
+  ul.clean li::before{content:"";position:absolute;left:4px;top:.72em;width:5px;height:5px;border-radius:50%;background:var(--line-strong)}
+  ul.clean li b{color:var(--ink);font-weight:600}
+
+  code{font:500 .875em/1.55 var(--mono);background:#F1EDE5;border:1px solid #E7E1D6;
+    padding:.1em .38em;border-radius:5px;color:#413C33;white-space:nowrap}
+  pre{background:var(--code);color:#E8E4DA;border-radius:11px;padding:16px 18px;overflow-x:auto;
+    margin:0 0 14px;font:500 12.5px/1.72 var(--mono)}
+  pre .c{color:#8A8577}
+  pre .k{color:#9FD8C0}
+  pre .s{color:#E6B98A}
+  pre .t{color:#A8C7F0}
+  pre .n{color:#D8A6F0}
+
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+  table{border-collapse:collapse;width:100%;min-width:760px;font-size:13.8px}
+  th,td{text-align:left;padding:12px 15px;vertical-align:top;border-bottom:1px solid var(--line)}
+  thead th{position:sticky;top:0;background:#F6F2EA;font:600 11.5px/1.25 var(--mono);
+    letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);border-bottom:1px solid var(--line-strong);z-index:2}
+  tbody tr:hover{background:#FCFAF5}
+  tbody tr:last-child td{border-bottom:none}
+  td:first-child{font-weight:600;white-space:nowrap}
+  td{color:var(--ink-2)} td b{color:var(--ink);font-weight:640}
+  td code{font-size:12px}
+
+  /* rules / contract items */
+  .rules{counter-reset:r;display:grid;gap:12px}
+  .rule{background:var(--surface);border:1px solid var(--line);border-radius:12px;
+    padding:18px 20px 16px;position:relative}
+  .rule .h{display:flex;align-items:baseline;gap:10px;margin:0 0 8px;flex-wrap:wrap}
+  .rule .h::before{counter-increment:r;content:"R" counter(r);font:700 11px/1 var(--mono);
+    color:var(--ink-3);background:#F3EFE6;border-radius:5px;padding:3px 6px;letter-spacing:.04em}
+  .rule .h h3{margin:0;font-size:16px;font-weight:660;letter-spacing:-.005em}
+  .rule .ask{font-size:14px;color:var(--ink-2);margin:0 0 8px}
+  .rule .ask b{color:var(--ink)}
+  .rule .why{font-size:13.5px;color:var(--ink-3);margin:0;padding-left:14px;border-left:2px solid var(--line)}
+  .rule .why b{color:var(--bad);font-weight:600}
+
+  .sev{display:inline-block;font:700 10px/1 var(--mono);letter-spacing:.06em;padding:3px 6px;border-radius:4px;vertical-align:1px}
+  .sev.hi{background:#FBE8E5;color:var(--bad)}
+  .sev.mid{background:#FBEFDC;color:var(--warn)}
+  .sev.lo{background:#EDF1EE;color:#5C6B62}
+
+  .note{background:#FFFDF6;border:1px solid #EDE3C8;border-left:3px solid #D6A93A;border-radius:11px;
+    padding:14px 18px;margin:18px 0;font-size:14.5px;color:#4E4530}
+  .note b{color:#3A3320}
+  .note.blue{background:#F7F6FF;border-color:#DCD8F5;border-left-color:var(--elyx);color:#37335C}
+  .note.red{background:#FDF4F2;border-color:#F0D6D1;border-left-color:var(--nsh);color:#4A2A26}
+
+  /* pipeline */
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:0 0 18px}
+  .fstep{flex:1 1 160px;min-width:150px;background:var(--surface);border:1px solid var(--line);
+    border-radius:11px;padding:12px 14px}
+  .fstep .n{font:600 10.5px/1 var(--mono);color:var(--ink-3);letter-spacing:.1em;margin-bottom:7px}
+  .fstep .t{font-size:13.5px;font-weight:600;margin-bottom:4px;line-height:1.4}
+  .fstep .d{font-size:12.5px;color:var(--ink-3);line-height:1.5}
+  .fstep code{font-size:11.5px;white-space:normal}
+  .farrow{align-self:center;color:var(--line-strong);flex:0 0 auto}
+  @media(max-width:760px){.farrow{display:none}}
+
+  .check{display:grid;gap:8px;margin:0 0 8px}
+  .ck{display:grid;grid-template-columns:22px 1fr;gap:12px;background:var(--surface);
+    border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:14px;color:var(--ink-2)}
+  .ck .box{width:16px;height:16px;border:1.5px solid var(--line-strong);border-radius:4px;margin-top:2px}
+  .ck b{color:var(--ink);font-weight:620}
+
+  footer{margin-top:60px;border-top:1px solid var(--line);padding-top:22px;font-size:13px;color:var(--ink-3)}
+  footer h5{margin:0 0 10px;font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase}
+  footer ul{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:5px}
+  footer code{white-space:normal;word-break:break-all}
+  .back{display:inline-block;margin:4px 12px 0 0;font-size:13px;color:var(--elyx)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <p class="kicker">Deep dive · 04 · Cohabitation contract</p>
+  <h1>Elyx × NSH（+ nsh-longbridge）<br><em>同一项目里怎么共存</em></h1>
+  <p class="lede">
+    两者几乎没有技术耦合点 —— <b>唯一的接口是 token 与组件名册</b>，其余全是"边界"问题。
+    所以这件事的成败不在工具，而在于<b>你有没有先写下一份契约</b>：谁是真相源、什么名字合法、什么值允许出现、生成物归谁。
+    不写，两周后就是两套主题、三套圆角、四套按钮。
+  </p>
+
+  <div class="split">
+    <div class="side" data-t="elyx">
+      <h3>Elyx 负责</h3>
+      <p class="sub">意图 · 结构 · 命名的来源</p>
+      <ul>
+        <li>token 的<b>名字与角色</b>（语义，不是色值）</li>
+        <li>布局意图：stack / grid / 尺寸 / 约束</li>
+        <li>屏幕与流程（<code>connections</code>）</li>
+        <li>视觉基准图（<code>elyx render</code>）</li>
+        <li>评审用的 Git 分支与 review</li>
+      </ul>
+    </div>
+    <div class="mid">接口<br>────<br>token<br>名册</div>
+    <div class="side" data-t="nsh">
+      <h3>NSH 负责</h3>
+      <p class="sub">行为 · 状态 · 动效 · 无障碍</p>
+      <ul>
+        <li>token 的<b>值与主题文件</b>（<code>nsh.json</code> theme）</li>
+        <li>组件实现与部件（<code>nsh/base</code> + longbridge）</li>
+        <li>变体：<code>hover:</code> <code>active:</code> <code>dark:</code> 断点 <code>ios:</code></li>
+        <li>动效（motion token / spring / LayoutAnimation）</li>
+        <li>键盘、无障碍标签、测试与截图验收</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="note red" style="margin-top:26px">
+    <b>三条铁律（先背下来）：</b>
+    ① 任何一个值只有一处可写 —— <b>名字在 Elyx，值在生成物</b>；
+    ② 生成物不可手改（<code>nsh.json</code> 的 theme 段、token CSS）；
+    ③ 名字先注册后使用 —— 组件、变体、token 角色都不许"用的时候顺手起一个"。
+  </div>
+</header>
+
+<!-- 01 -->
+<section>
+  <div class="sec-head"><span class="sec-num">01</span><h2>真相源分工表</h2></div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>关注点</th><th>唯一真相源</th><th>另一侧的角色</th></tr></thead>
+      <tbody>
+        <tr><td>token 的名字 / 角色</td><td><b>Elyx</b> <code>design/tokens/*.elyx</code></td><td>NSH 只消费生成出来的角色名（<code>bg-card</code>、<code>token("card")</code>）</td></tr>
+        <tr><td>token 的值 / 主题</td><td><b>生成物</b>（<code>nsh.json</code> theme 段）</td><td>Elyx 提供输入值；生成物由脚本写，人只读</td></tr>
+        <tr><td>组件名与变体清单</td><td><b>名册文件</b>（registry）</td><td>Elyx 画布上的组件名、NSH 里的组件/变体必须来自名册</td></tr>
+        <tr><td>组件行为 / 状态 / 部件</td><td><b>NSH</b> + nsh-longbridge</td><td>Elyx 只画视觉、按 part 命名层</td></tr>
+        <tr><td>布局与尺寸意图</td><td><b>Elyx</b></td><td>NSH 用 flex / Tailwind scale 复现</td></tr>
+        <tr><td>动效</td><td><b>NSH</b>（motion token + inventory）</td><td>Elyx 没有动效载体，只能文字标注</td></tr>
+        <tr><td>文案</td><td><b>应用 i18n</b></td><td>Elyx 里只放占位文案，不设计"最终字符串"</td></tr>
+        <tr><td>设计签字</td><td><b>Git</b>（合并到 main 的 <code>.elyx</code>）</td><td>Elyx 没有 ready-for-dev 状态，别指望</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 02 -->
+<section>
+  <div class="sec-head"><span class="sec-num">02</span><h2>必须提前规定的 8 条</h2></div>
+  <p class="muted" style="margin-bottom:20px">按依赖顺序排：后面的规则依赖前面的。每条的「为什么」里写的是不规定时的真实故障。</p>
+  <div class="rules">
+
+    <div class="rule">
+      <div class="h"><h3>目录与扫描边界</h3></div>
+      <p class="ask">规定 <b>Elyx 项目根在哪、它拥有哪些文件</b>：<code>files.include</code> 只含 <code>design/**</code>，<code>files.exclude</code> 排除 <code>node_modules</code>、<code>target</code>、<code>src</code>、<code>.nsh</code>、构建产物；<code>files.tokenDirectoryPatterns</code> 明确写死 token 目录。反过来，NSH 侧（<code>tsconfig</code> / <code>Cargo.toml</code> / <code>nsh build</code>）要排除 <code>design/</code>、<code>.elyx</code>、生成物目录。</p>
+      <p class="why"><b>不规定的后果：</b>Elyx 去索引 <code>node_modules</code> 与 Rust <code>target</code>，编辑器卡住、诊断噪声淹没真问题；或者 <code>design/</code> 被当源码扫进构建，报一堆不相干的错。注意：任何带自己 <code>elyx.json</code> 的子目录会被外层项目自动排除 —— 用它来隔离设计子系统。</p>
+    </div>
+
+    <div class="rule">
+      <div class="h"><h3>token 命名法与类型映射</h3></div>
+      <p class="ask">规定 <b>只允许语义角色名</b>（<code>background</code> <code>foreground</code> <code>card</code> <code>primary</code> <code>muted</code> <code>border</code> <code>destructive</code> <code>radius</code>），原始色阶只能作为 alias 的目标；<b>禁止用 Tailwind 调色板词做角色名</b>（<code>red</code>、<code>slate</code>、<code>zinc</code>），否则会和 NSH/Tailwind 自己的命名空间打架。同时规定 Elyx token 四类（color / number / image / text）各自映射到哪：color→theme colors，number→scale 或 radius，image→资源，text→<b>不进代码</b>（归 i18n）。</p>
+      <p class="why"><b>不规定的后果：</b>角色名撞上 <code>bg-red</code> 这类内置名，生成出两个含义；或者把 UI 文案做成 Elyx 字符串 token，实现侧被迫维护一套平行 i18n。</p>
+    </div>
+
+    <div class="rule">
+      <div class="h"><h3>间距与圆角的"合法值集合"<span class="sev hi">高危</span></h3></div>
+      <p class="ask">规定 <b>spacing token 必须落在 Tailwind 的步进上</b>（4px 的倍数，即 1/2/3/4/6/8/12/16…），非标值一律走"逃逸白名单"（必须显式登记，例如 <code>13px</code> 只允许出现在某个组件里）；圆角只允许一个 <code>--radius</code> 源，最多再加 <code>sm</code> / <code>lg</code> 两档，Elyx 里只能选这三个。</p>
+      <p class="why"><b>不规定的后果：</b>设计稿里 7px gap、11px 圆角满地跑。NSH 的 <code>class</code> 是固定 scale，实现侧只能写 <code>gap-[7px]</code> 这种逃逸值 —— 一个屏幕上出现十几处逃逸，主题就失去意义，之后换肤全部手工。这是这个组合里<b>最高频的失败点</b>。</p>
+    </div>
+
+    <div class="rule">
+      <div class="h"><h3>组件名册（registry）</h3></div>
+      <p class="ask">建一张表，三列：<b>Elyx 组件名 ↔ 实现归属（longbridge 组件 / <code>src/ui</code> 组合）↔ 允许的变体</b>。规定 <b>一个控件只有一名字</b>，禁止别名、禁止 <code>Card2</code>、禁止在 Elyx 里"先画个差不多的"。nsh-longbridge 已有的控件（Button / Field / Select / Dialog / DataTable / Toast…）在 Elyx 里必须用同名组件表达，不许自造外形。</p>
+      <p class="why"><b>不规定的后果：</b>设计侧出现"自定义按钮"，实现侧必须为一个屏幕新增 variant —— 而 longbridge 的规则是<b>不为一个屏幕加变体、不复制组件改样式</b>。冲突到最后就是设计稿不再被实现，或者组件库被掏空。</p>
+    </div>
+
+    <div class="rule">
+      <div class="h"><h3>变体是"离散类集合"，不是连续属性<span class="sev hi">高危</span></h3></div>
+      <p class="ask">规定 Elyx 的 <code>@variant</code> / 状态只表达 <b>有限枚举</b>（size: sm/md/lg；intent: primary/secondary/ghost；state: default/hover/active/disabled）。禁止把"颜色逐渐变深""间距 8→9→10"这类连续量做成变体。</p>
+      <p class="why"><b>不规定的后果：</b>NSH 的 <code>class</code> 是<b>静态解析</b>的 —— 未知静态类是 <code>nsh build</code> 的 warning 且不生效，运行期拼接的类只在首次出现时记一条日志。设计侧想表达的任何"算出来的样式"到了 NSH 都会静默失效。</p>
+    </div>
+
+    <div class="rule">
+      <div class="h"><h3>上下文 ↔ 主题 / 断点 / 平台</h3></div>
+      <p class="ask">把 Elyx 的 <code>@context</code> 轴逐条对上 NSH 的机制：<code>appearance=light|dark</code> → theme 的 dark 值 + <code>dark:</code> 变体；<code>media=compact|wide</code> → NSH 断点（类名断点 + <code>ios:</code> / <code>android:</code> / <code>web:</code> 平台变体）；<code>brand=x</code> → <code>ThemeScope</code> 区域级覆盖；<code>lang</code> → 应用 i18n（不进代码）。<b>明确 Elyx 的 context 只用于预览与校验，不生成运行期主题。</b></p>
+      <p class="why"><b>不规定的后果：</b>出现两套 dark 真相（Elyx 的 dark context 与 <code>nsh.json</code> 的 dark 值各自演化），某天发现设计稿上的深色和 App 里的深色不是同一个黑；或者 compact/wide 被当成两套设计稿维护，而不是一套设计的两个 context。</p>
+    </div>
+
+    <div class="rule">
+      <div class="h"><h3>生成物归属与漂移检查</h3></div>
+      <p class="ask">规定：<code>nsh.json</code> 的 theme 段是<b>生成物</b>，由脚本从 <code>elyx tokens</code> 写出，头部带 GENERATED 标记；CI 里跑 <code>tokens:check</code>（重新生成后 <code>git diff --exit-code</code>），不一致就失败。同时规定 <b>谁能改什么</b>：设计师只改 <code>.elyx</code>，改主题值必须走 Elyx。</p>
+      <p class="why"><b>不规定的后果：</b>上线前有人手改了一个 <code>nsh.json</code> 的色值"救急"，从此生成管线被绕过，漂移无法被发现，下一次生成把他的修改覆盖掉引发线上色差。</p>
+    </div>
+
+    <div class="rule">
+      <div class="h"><h3>流程与验收闸门</h3></div>
+      <p class="ask">规定四件事：<b>设计签字</b> = <code>.elyx</code> 合并到 main（Elyx 无 ready-for-dev 状态）；<b>实现完成</b> = <code>nsh check</code> + <code>nsh build</code>（未知类警告视为 error）+ <code>nsh test</code> + 截图对照；<b>CI</b> 跑 <code>elyx diagnostics --importers</code> 与 token 漂移检查；<b>评审</b>：设计看 <code>elyx render</code> 的 PNG，实现看运行截图，两边放在同一个 PR 里。</p>
+      <p class="why"><b>不规定的后果：</b>没有闸门，设计稿与实现的偏差在 review 里不可见（"看起来差不多"），两周后积累成一批"设计上就是对不上但没人知道是谁的锅"的差异。</p>
+    </div>
+
+  </div>
+</section>
+
+<!-- 03 -->
+<section>
+  <div class="sec-head"><span class="sec-num">03</span><h2>配置骨架</h2></div>
+  <p class="muted" style="margin-bottom:16px">下面只写确认过的字段；具体形状以 <code>elyx project-config .</code> 的真实输出为准，不要照抄键名去猜。</p>
+
+  <h3 class="blk">Elyx 侧：<code>elyx.json</code></h3>
+<pre><span class="c">// 只拥有 design/**，绝不吃进源码与构建产物</span>
+{
+  <span class="k">"name"</span>: <span class="s">"myapp-design"</span>,
+  <span class="k">"files"</span>: {
+    <span class="k">"include"</span>: [<span class="s">"design/**"</span>],
+    <span class="k">"exclude"</span>: [<span class="s">"node_modules"</span>, <span class="s">"target"</span>, <span class="s">"src"</span>,
+                <span class="s">".nsh"</span>, <span class="s">"resources/generated"</span>],
+    <span class="k">"tokenDirectoryPatterns"</span>: [<span class="s">"design/tokens"</span>]
+  },
+  <span class="k">"assets"</span>: { <span class="k">"include"</span>: [<span class="s">"resources/assets"</span>] },
+  <span class="k">"fonts"</span>:  { <span class="k">"include"</span>: [<span class="s">"resources/fonts"</span>] },
+  <span class="c">// 关键：不要指向 NSH 的组件目录，NSH 不是 React</span>
+  <span class="k">"code"</span>:   { <span class="k">"include"</span>: [] },
+  <span class="k">"baseAppearance"</span>: <span class="s">"dark"</span>
+}</pre>
+  <p class="muted">验证：<code>elyx project-config .</code> 打印实际生效的设置（含错误报告）。</p>
+
+  <h3 class="blk">NSH 侧：主题角色只来自生成物</h3>
+<pre><span class="c">// nsh.json —— theme 段由脚本写入，人在别处改</span>
+{
+  <span class="k">"theme"</span>: {
+    <span class="c">/* GENERATED from design/tokens/*.elyx — do not edit by hand */</span>
+    <span class="k">"background"</span>: <span class="s">"#0B0B0C"</span>, <span class="k">"foreground"</span>: <span class="s">"#EDEAE4"</span>,
+    <span class="k">"card"</span>: <span class="s">"#17171A"</span>,   <span class="k">"cardForeground"</span>: <span class="s">"#EDEAE4"</span>,
+    <span class="k">"primary"</span>: <span class="s">"#4F46C8"</span>, <span class="k">"primaryForeground"</span>: <span class="s">"#FFFFFF"</span>,
+    <span class="k">"muted"</span>: <span class="s">"#232329"</span>,   <span class="k">"mutedForeground"</span>: <span class="s">"#9A968D"</span>,
+    <span class="k">"border"</span>: <span class="s">"#2C2C33"</span>,  <span class="k">"radius"</span>: <span class="s">"14px"</span>
+    <span class="c">/* 新增角色 → 自动得到 bg-&lt;role&gt; 与 token("&lt;role&gt;") */</span>
+  }
+}</pre>
+  <p class="muted">角色一旦写进 theme，<code>bg-card</code> / <code>text-card-foreground</code> / <code>token("card")</code> 就都有类型；未知类的静态写法会被 <code>nsh build</code> 警告。</p>
+
+  <h3 class="blk">脚本入口：<code>package.json</code></h3>
+<pre>{
+  <span class="k">"scripts"</span>: {
+    <span class="k">"tokens:sync"</span>:  <span class="s">"node scripts/tokens-sync.mjs --write"</span>,
+    <span class="k">"tokens:check"</span>: <span class="s">"node scripts/tokens-sync.mjs --check"</span>,
+    <span class="k">"design:check"</span>: <span class="s">"elyx diagnostics --importers design"</span>,
+    <span class="k">"design:render"</span>: <span class="s">"elyx render design/screens/Home.elyx -o .design-cache/home.png"</span>,
+    <span class="k">"ui:check"</span>: <span class="s">"nsh check &amp;&amp; nsh build &amp;&amp; nsh test"</span>
+  }
+}</pre>
+</section>
+
+<!-- 04 -->
+<section>
+  <div class="sec-head"><span class="sec-num">04</span><h2>唯一的自动化管线</h2></div>
+  <div class="flow">
+    <div class="fstep"><div class="n">STEP 1</div><div class="t">Elyx 导 token</div><div class="d"><code>elyx tokens design/tokens/colors.elyx</code> 输出 name / scope / type / value / context 的 JSON。</div></div>
+    <div class="farrow">→</div>
+    <div class="fstep"><div class="n">STEP 2</div><div class="t">规范化</div><div class="d">过滤 <code>scope=export</code>；按约定把名字转成 theme 角色（kebab → camel）；校验值落在 scale 上，越界报错。</div></div>
+    <div class="farrow">→</div>
+    <div class="fstep"><div class="n">STEP 3</div><div class="t">写入生成段</div><div class="d">只替换 <code>nsh.json</code> 里 GENERATED 标记之间；<code>appearance=dark</code> 的 context 写成 dark 值。</div></div>
+    <div class="farrow">→</div>
+    <div class="fstep"><div class="n">STEP 4</div><div class="t">校验 + 构建</div><div class="d"><code>--check</code> 模式下重新生成后 <code>git diff --exit-code</code>；<code>nsh build</code> 的未知类警告视为失败。</div></div>
+  </div>
+
+<pre><span class="c">// scripts/tokens-sync.mjs（示意，不是可直接运行的完整实现）</span>
+<span class="k">const</span> tokens = JSON.parse(exec(<span class="s">`elyx tokens design/tokens/colors.elyx`</span>))
+  .filter(t =&gt; t.scope === <span class="s">'export'</span> &amp;&amp; t.type === <span class="s">'color'</span>);
+
+<span class="k">const</span> light = Object.fromEntries(
+  tokens.filter(t =&gt; !t.context?.appearance || t.context.appearance === <span class="s">'light'</span>)
+        .map(t =&gt; [role(t.name), t.value]));
+
+<span class="k">const</span> dark = Object.fromEntries(
+  tokens.filter(t =&gt; t.context?.appearance === <span class="s">'dark'</span>)
+        .map(t =&gt; [role(t.name), t.value]));
+
+writeGeneratedRegion(<span class="s">'nsh.json'</span>, { light, dark });  <span class="c">// 标记之间整体替换</span>
+auditScale(tokens);   <span class="c">// 间距/圆角越界即非零退出</span>
+</pre>
+
+  <div class="note blue">
+    <b>为什么只有这一条能自动化：</b>Elyx 的 <code>elyx tokens</code> 是<b>结构化数值</b>，NSH 的 theme 也是<b>结构化数值</b> —— 两端同构，所以能脚本化。
+    而布局（<code>elyx tree</code>）与组件（名册）不能自动生成，只能靠 agent 按契约翻译。<b>把自动化留给 token，把纪律留给结构。</b>
+  </div>
+</section>
+
+<!-- 05 -->
+<section>
+  <div class="sec-head"><span class="sec-num">05</span><h2>十个坑，按会咬人的顺序</h2></div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>坑</th><th>会发生什么</th><th>规矩</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Elyx code components 是 React<span class="sev hi">致命</span></td>
+          <td>NSH 的 TSX 有自己的运行时与组件模型（<code>View</code>/<code>Text</code>/信号），<b>不是 React</b>。任何"把 <code>src/ui</code> 塞进 <code>code.include</code> 就能在画布上预览真组件"的期待都会落空。</td>
+          <td><code>code.include</code> 保持空；<code>elyx code convert</code> 也不要对 NSH 的 <code>.tsx</code> 用。要把组件搬上画布，只能用 Elyx 原生组件表达外观。</td>
+        </tr>
+        <tr>
+          <td>两套 spacing scale<span class="sev hi">高频</span></td>
+          <td>Elyx 数字 token 可以是任意值；NSH 的类名是固定步进，非标值只能 <code>gap-[7px]</code> 逃逸，逃逸多了主题失效。</td>
+          <td>R3：token 必须落在 4px 步进；白名单 + CI 审计。</td>
+        </tr>
+        <tr>
+          <td><code>class</code> 静态解析<span class="sev hi">静默</span></td>
+          <td>运行期拼出来的类不生效，只在首次出现时记一条日志；未知静态类只是 warning。你以为是样式没写对，其实是名字不合法。</td>
+          <td>R5：变体只能是离散枚举；CI 把 unknown class 警告升为 error。</td>
+        </tr>
+        <tr>
+          <td>dark 双真相<span class="sev mid">渐进</span></td>
+          <td>Elyx 的 <code>@context(appearance=dark)</code> 与 <code>nsh.json</code> 的 dark 值各自演化，最终两个"黑"。 </td>
+          <td>R6：context 只作预览；dark 值只来自生成物。</td>
+        </tr>
+        <tr>
+          <td>复合控件的"部件"没画<span class="sev mid">返工</span></td>
+          <td><code>nsh/base</code> 只给行为不给外观 —— <code>Switch</code> 不写 <code>trackClass</code>/<code>thumbClass</code> 就<b>什么都不显示</b>，而测试照样通过。</td>
+          <td>设计稿里 Switch / Slider / Tabs 必须按 part 命名层（track / thumb / indicator / tab / panel），实现才知道要拆几件。</td>
+        </tr>
+        <tr>
+          <td>圆角/阴影/毛玻璃越界<span class="sev mid">退化</span></td>
+          <td>设计里"每层不同圆角""多层阴影""背景模糊"，在 NSH 里只剩 <code>--radius</code> 与有限阴影；模糊走 Shader / 平台材质。</td>
+          <td>R3 的圆角三档；阴影收敛成 2–3 档并命名；模糊在设计评审时就标记为"实现风险"。</td>
+        </tr>
+        <tr>
+          <td>动效没有设计载体<span class="sev mid">流程</span></td>
+          <td>Elyx 不表达动效。NSH 的 Design Guides 却要求先写 motion inventory（时长/缓动/距离/缩放）再写代码。</td>
+          <td>motion token 归 NSH 侧持有；Elyx 用层注释或 <code>design/motion.md</code> 标注意图，两边互链。</td>
+        </tr>
+        <tr>
+          <td>字体度量差异<span class="sev lo">观感</span></td>
+          <td>Elyx 用 <code>fonts.include</code> 的字体渲染，NSH 各平台字体回退不同，行高与字重看起来"差一点"。</td>
+          <td>字体族做成 token 并规定 fallback；把"跨平台字体差异"写进验收标准的容许范围。</td>
+        </tr>
+        <tr>
+          <td>文案被当设计资产<span class="sev lo">结构</span></td>
+          <td>Elyx 的 text token 是字符串，容易被当成真实文案来源，与 i18n 双轨。</td>
+          <td>R2：字符串 token 不进代码；设计里用占位，真文案归 i18n。</td>
+        </tr>
+        <tr>
+          <td>版本与锁文件<span class="sev lo">晚痛</span></td>
+          <td><code>elyx</code> CLI 与 Elyx app 版本不一致会报未知字段；nsh-longbridge 需要较新的 NSH；两个 lock（<code>elyx.lock</code>、<code>nsh.lock</code>）漏提交导致对不齐。</td>
+          <td>CI 固定 CLI 版本；两个 lock 都进 Git；升级单独一个 PR 并重跑 token 生成。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note">
+    <b>勘误（对我上一页的修正）：</b>NSH <b>有</b>断点与平台变体（<code>md:</code>、<code>dark:</code>、<code>ios:</code>、<code>android:</code>、<code>web:</code>），
+    所以「设计里的响应式无法落地」对 NSH 不成立 —— 真正的问题变成「Elyx 的 <code>media=compact|wide</code> 两个值与 NSH 的断点集合怎么对齐」，这件事必须写进 R6。
+  </div>
+</section>
+
+<!-- 06 -->
+<section>
+  <div class="sec-head"><span class="sec-num">06</span><h2>开工前验收清单</h2></div>
+  <div class="check">
+    <div class="ck"><div class="box"></div><div><b>目录</b>：<code>elyx project-config .</code> 输出正确，<code>design/**</code> 之外的文件不被 Elyx 索引；<code>nsh build</code> 不扫 <code>design/</code>。</div></div>
+    <div class="ck"><div class="box"></div><div><b>token 名册</b>：≤ 20 个语义角色，无 Tailwind 调色板词，无 <code>gray-100</code> 这类值名。</div></div>
+    <div class="ck"><div class="box"></div><div><b>scale 审计</b>：所有 spacing / radius token 通过脚本检查，非标值在白名单里且有归属组件。</div></div>
+    <div class="ck"><div class="box"></div><div><b>生成管线</b>：<code>tokens:sync</code> 能一条命令重建 <code>nsh.json</code> theme；<code>tokens:check</code> 在干净仓库上 exit 0。</div></div>
+    <div class="ck"><div class="box"></div><div><b>组件名册</b>：每个 Elyx 组件都有实现归属与变体白名单；longbridge 已有的控件没有重名变体。</div></div>
+    <div class="ck"><div class="box"></div><div><b>上下文映射</b>：light/dark、compact/wide、brand 三组轴各有一行"对应到 NSH 的什么"。</div></div>
+    <div class="ck"><div class="box"></div><div><b>code.include</b>：空（或只指向纯 Web 的 React 预览项目，与 NSH 源码完全隔离）。</div></div>
+    <div class="ck"><div class="box"></div><div><b>AGENTS.md</b>：映射表、禁止事项、验收命令写在同一份文件里（Elyx 的 agent 也读它，写一次两边生效）。</div></div>
+    <div class="ck"><div class="box"></div><div><b>闸门</b>：CI 里 <code>design:check</code> + <code>tokens:check</code> + <code>ui:check</code>，unknown class 警告视为失败。</div></div>
+    <div class="ck"><div class="box"></div><div><b>基准图</b>：每屏一张 <code>elyx render</code> PNG，与 NSH 运行截图同目录，PR 里成对出现。</div></div>
+  </div>
+</section>
+
+<!-- 07 -->
+<section>
+  <div class="sec-head"><span class="sec-num">07</span><h2>诚实的边界</h2></div>
+  <ul class="clean">
+    <li><b>Elyx 永远看不到你的真组件。</b>没有 React，就没有真组件预览；设计侧看到的"按钮"是 Elyx 组件，不是 longbridge 的 <code>Button</code>。两者靠名册对齐，靠人/agent 保证一致。</li>
+    <li><b>NSH 永远读不了 <code>.elyx</code>。</b>没有官方集成，唯一通道是你自己写的 token 脚本 + agent 读文件。别指望"保存即同步"。</li>
+    <li><b>动效、i18n、无障碍在这套组合里没有设计载体。</b>它们必须外置成文档（motion inventory / i18n key 约定 / a11y 标注），否则实现侧只能凭感觉。</li>
+    <li><b>协作能力有价格。</b>Elyx 的评论与 share link 在 Pro（€20）；纯 CLI + Git 流程是免费的。团队若需要"设计评论 → 实现回复"的闭环，要把 Pro 算进成本。</li>
+  </ul>
+  <div class="note blue">
+    <b>一句话总结：</b>这套组合的可行性不取决于 Elyx 或 NSH 的能力，而取决于你是否把
+    <b>「token 名字归设计、token 值归生成物、组件名与变体归名册、行为与动效归实现」</b> 这四句话变成仓库里的文件和 CI 检查。
+    做到，它就是"设计意图 + 原生实现"的高效组合；做不到，它就是两套设计系统在同一个仓库里互相打脸。
+  </div>
+</section>
+
+<footer>
+  <h5>依据</h5>
+  <ul>
+    <li><b>Elyx</b> — <code>/docs/projects/project-settings</code>（<code>files.include/exclude</code>、<code>tokenDirectoryPatterns</code>、<code>code.include</code>、嵌套项目自成项目并被外层排除）· <code>/docs/ai/elyx-cli</code>（<code>elyx tokens</code> 输出 name/scope/type/value/context；<code>elyx css --format json</code>；<code>elyx diagnostics --importers</code>；<code>elyx project-config</code>）· <code>/docs/design-system/contexts</code>（appearance / lang / brand / media）· <code>/docs/design-system/code-components</code>（React root + colorScheme + adapters；样式只读不构建）</li>
+    <li><b>NSH</b> — <code>nsh</code> skill 与 <code>references/tsx.md</code>：<code>class</code> 即 Tailwind v4 scale 原生解析；shadcn 语义 token 清单；theme roles 在 <code>nsh.json</code> 定义并生成 <code>bg-&lt;role&gt;</code> 与类型化 <code>token()</code>；变体含 <code>hover:</code> <code>active:</code> <code>focus-visible:</code> <code>dark:</code> 断点 <code>ios:</code> <code>android:</code> <code>web:</code>；未知静态类 = <code>nsh build</code> warning 且不生效；<code>nsh/base</code> 无外观、部件需逐一定义样式</li>
+    <li><b>nsh-longbridge</b> — 该库即应用的 <code>ui</code> 层：控件优先用库、不复制改样式、不为单屏加变体；外观通过 token / <code>ThemeScope</code> / 实例 <code>class</code> 调整；需要 NSH 0.9+</li>
+  </ul>
+  <p style="margin:0 0 6px">契约中的键名请以 <code>elyx project-config</code> 与项目现有 <code>nsh.json</code> 为准；本页为工程建议，非官方集成方案。</p>
+  <a class="back" href="cape-elyx-doop.html">← 总览</a>
+  <a class="back" href="design-to-code-framework-fit.html">← Web 框架适配</a>
+  <a class="back" href="design-to-gpui-nsh.html">← GPUI / NSH 适配</a>
+</footer>
+
+</div>
+</body>
+</html>

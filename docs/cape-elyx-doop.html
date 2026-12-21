@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cape / Elyx / Doop — Design-to-Code 对比</title>
+<style>
+  :root{
+    --bg:#FBF9F6;
+    --surface:#FFFFFF;
+    --ink:#16150F;
+    --ink-2:#4A4740;
+    --ink-3:#7C776C;
+    --line:#E7E2D9;
+    --line-strong:#D6CFC2;
+    --cape:#D9611F;
+    --cape-soft:#FDF0E7;
+    --elyx:#4F46C8;
+    --elyx-soft:#EEEDFB;
+    --doop:#0B7F63;
+    --doop-soft:#E6F4F0;
+    --code:#24231D;
+    --radius:14px;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font:400 16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Inter","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:0 28px 120px}
+
+  /* ---------- header ---------- */
+  header.hero{padding:76px 0 44px;border-bottom:1px solid var(--line)}
+  .kicker{
+    display:inline-flex;align-items:center;gap:8px;
+    font:600 11.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;
+    color:var(--ink-3);margin:0 0 22px;
+  }
+  .kicker::before{content:"";width:26px;height:1px;background:var(--line-strong)}
+  h1{
+    margin:0 0 18px;font-size:clamp(30px,4.6vw,50px);line-height:1.14;
+    letter-spacing:-.02em;font-weight:680;
+  }
+  h1 em{font-style:normal;color:var(--ink-3)}
+  .lede{max-width:70ch;margin:0;font-size:17.5px;color:var(--ink-2)}
+  .lede b{color:var(--ink);font-weight:620}
+
+  /* ---------- tool cards ---------- */
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:40px 0 0}
+  @media(max-width:820px){.cards{grid-template-columns:1fr}}
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:22px 22px 20px;position:relative;overflow:hidden;
+  }
+  .card::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--c)}
+  .card[data-t="cape"]{--c:var(--cape);--cs:var(--cape-soft)}
+  .card[data-t="elyx"]{--c:var(--elyx);--cs:var(--elyx-soft)}
+  .card[data-t="doop"]{--c:var(--doop);--cs:var(--doop-soft)}
+  .card h3{margin:6px 0 4px;font-size:20px;letter-spacing:-.01em}
+  .card .sub{font:500 12px/1.5 var(--mono);color:var(--ink-3);margin:0 0 16px}
+  .card .prod{
+    display:inline-block;background:var(--cs);color:var(--c);
+    border-radius:7px;padding:3px 9px;font:600 12.5px/1.5 var(--mono);margin:0 0 12px;
+  }
+  .card p{margin:0;font-size:14.5px;color:var(--ink-2)}
+
+  /* ---------- sections ---------- */
+  section{padding:60px 0 0}
+  .sec-head{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:28px}
+  .sec-num{font:600 12px/1 var(--mono);color:var(--ink-3);letter-spacing:.1em}
+  h2{margin:0;font-size:clamp(21px,2.6vw,28px);letter-spacing:-.015em;font-weight:660}
+  h3.blk{margin:34px 0 10px;font-size:16.5px;letter-spacing:-.005em}
+  p{margin:0 0 14px}
+  .muted{color:var(--ink-3);font-size:14px}
+
+  ul.clean{list-style:none;padding:0;margin:0 0 16px}
+  ul.clean li{position:relative;padding-left:20px;margin:0 0 9px;color:var(--ink-2)}
+  ul.clean li::before{content:"";position:absolute;left:4px;top:.72em;width:5px;height:5px;border-radius:50%;background:var(--line-strong)}
+  ul.clean li b{color:var(--ink);font-weight:600}
+
+  code{
+    font:500 .875em/1.55 var(--mono);background:#F1EDE5;border:1px solid #E7E1D6;
+    padding:.1em .38em;border-radius:5px;color:#413C33;white-space:nowrap;
+  }
+  pre{
+    background:var(--code);color:#E8E4DA;border-radius:11px;padding:16px 18px;
+    overflow-x:auto;margin:0 0 16px;font:500 13px/1.7 var(--mono);
+  }
+  pre .c{color:#8E897C}
+  pre .k{color:#9FD8C0}
+  pre .p{color:#E6B98A}
+
+  /* ---------- pipeline ---------- */
+  .pipe{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:0 0 20px}
+  .step{
+    flex:1 1 150px;min-width:140px;background:var(--surface);border:1px solid var(--line);
+    border-radius:11px;padding:12px 14px;position:relative;
+  }
+  .step .n{font:600 10.5px/1 var(--mono);color:var(--ink-3);letter-spacing:.1em;margin-bottom:7px}
+  .step .t{font-size:13.5px;font-weight:600;margin-bottom:4px;line-height:1.4}
+  .step .d{font-size:12.5px;color:var(--ink-3);line-height:1.5}
+  .step code{font-size:11.5px;white-space:normal}
+  .arrow{align-self:center;color:var(--line-strong);font-size:15px;flex:0 0 auto}
+  @media(max-width:700px){.arrow{display:none}}
+
+  .tool-band{
+    display:flex;align-items:center;gap:10px;margin:38px 0 18px;
+    font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--c);
+  }
+  .tool-band::after{content:"";flex:1;height:1px;background:var(--line)}
+  .tool-band .dot{width:9px;height:9px;border-radius:50%;background:var(--c)}
+  [data-t="cape"]{--c:var(--cape)}
+  [data-t="elyx"]{--c:var(--elyx)}
+  [data-t="doop"]{--c:var(--doop)}
+
+  .panel{
+    background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--c);
+    border-radius:var(--radius);padding:24px 26px;margin:0 0 6px;
+  }
+  .panel .meta{font:500 12px/1.6 var(--mono);color:var(--ink-3);margin:0 0 16px}
+
+  /* ---------- callout ---------- */
+  .note{
+    background:#FFFDF6;border:1px solid #EDE3C8;border-left:3px solid #D6A93A;
+    border-radius:11px;padding:14px 18px;margin:18px 0;font-size:14.5px;color:#4E4530;
+  }
+  .note b{color:#3A3320}
+  .quote{
+    border-left:3px solid var(--line-strong);padding:2px 0 2px 16px;margin:16px 0;
+    color:var(--ink-2);font-style:italic;
+  }
+
+  /* ---------- matrix table ---------- */
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+  table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px}
+  th,td{text-align:left;padding:13px 16px;vertical-align:top;border-bottom:1px solid var(--line)}
+  thead th{
+    position:sticky;top:0;background:#F6F2EA;font:600 12px/1 var(--mono);letter-spacing:.06em;
+    text-transform:uppercase;color:var(--ink-3);border-bottom:1px solid var(--line-strong);z-index:2;
+  }
+  thead th:nth-child(2){color:var(--cape)}
+  thead th:nth-child(3){color:var(--elyx)}
+  thead th:nth-child(4){color:var(--doop)}
+  tbody tr:hover{background:#FCFAF5}
+  tbody tr:last-child td{border-bottom:none}
+  td:first-child{font-weight:600;white-space:nowrap}
+  td{color:var(--ink-2)}
+  td b{color:var(--ink);font-weight:640}
+
+  /* ---------- score bars ---------- */
+  .scores{display:grid;gap:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:26px}
+  .row{display:grid;grid-template-columns:190px 1fr;gap:20px;align-items:center}
+  @media(max-width:760px){.row{grid-template-columns:1fr;gap:8px}}
+  .row .lab{font-size:14px;font-weight:600}
+  .row .lab small{display:block;font-weight:400;color:var(--ink-3);font-size:12px;margin-top:2px}
+  .bars{display:grid;gap:7px}
+  .bar{display:grid;grid-template-columns:54px 1fr 26px;gap:10px;align-items:center}
+  .bar .who{font:600 11px/1 var(--mono);color:var(--ink-3)}
+  .bar .track{height:9px;background:#F1EDE5;border-radius:99px;overflow:hidden}
+  .bar .fill{height:100%;border-radius:99px;background:var(--c);opacity:.9}
+  .bar .val{font:600 11px/1 var(--mono);color:var(--ink-3);text-align:right}
+
+  /* ---------- choice cards ---------- */
+  .choice{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:8px 0 0}
+  @media(max-width:820px){.choice{grid-template-columns:1fr}}
+  .choice .card h4{margin:0 0 6px;font-size:15px}
+  .choice .card .for{margin:0 0 14px;font-size:12.5px;color:var(--ink-3)}
+  .choice .card ul{list-style:none;margin:0 0 14px;padding:0;font-size:13.5px}
+  .choice .card ul li{padding-left:16px;position:relative;margin-bottom:7px;color:var(--ink-2)}
+  .choice .card ul li::before{content:"+";position:absolute;left:0;color:var(--c);font-weight:700}
+  .choice .card .cost{border-top:1px solid var(--line);padding-top:12px;margin:0;font-size:13px;color:var(--ink-3)}
+  .choice .card .cost b{color:var(--c)}
+
+  /* ---------- sources ---------- */
+  footer{margin-top:64px;border-top:1px solid var(--line);padding-top:24px;font-size:13px;color:var(--ink-3)}
+  footer h5{margin:0 0 10px;font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+  footer ul{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:5px}
+  footer code{white-space:normal;word-break:break-all}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <p class="kicker">Design tools · Design-to-Code</p>
+  <h1>Cape · Elyx · Doop<br><em>设计做完之后，代码从哪来？</em></h1>
+  <p class="lede">
+    三款都属于「agent-native 设计画布」，但<b>设计产物的形态不同</b>，这决定了落地路径完全不同：
+    一个是真 HTML 文件，一个是新造的设计语言，一个是云端渲染真 HTML 的多人画布。
+    本页只看一件事——<b>设计完成之后的 design-to-code</b>。
+  </p>
+
+  <div class="cards">
+    <div class="card" data-t="cape">
+      <h3>Cape</h3>
+      <p class="sub">cape.so · HeroUI · 原生 macOS</p>
+      <p class="prod">frame = index.html + style.css</p>
+      <p>设计文件本身就是可运行 Web 代码。agent 通过 MCP 读 HTML/CSS、截图、改帧；落地靠 agent 把 HTML 搬进你的组件。</p>
+    </div>
+    <div class="card" data-t="elyx">
+      <h3>Elyx</h3>
+      <p class="sub">elyx.design · 2026-12 出 beta</p>
+      <p class="prod">design = .elyx 纯文本</p>
+      <p>为设计新造一门语言，文件放在代码仓库里。免费 CLI 导出样式与 token，设计层与 React 实现双向链接。</p>
+    </div>
+    <div class="card" data-t="doop">
+      <h3>Doop</h3>
+      <p class="sub">doop.design · 开源 AGPL-3.0</p>
+      <p class="prod">frame = sandbox iframe 真 HTML</p>
+      <p>人和 agent 实时协作的多人画布。靠 ready-for-dev 审批、styleguide.md、Tailwind 导出和 GitHub PR 完成交付。</p>
+    </div>
+  </div>
+</header>
+
+<!-- ============ 1. 三种架构 ============ -->
+<section>
+  <div class="sec-head"><span class="sec-num">01</span><h2>三条 design-to-code 路径</h2></div>
+
+  <div data-t="cape">
+    <p class="tool-band"><span class="dot"></span>Cape · 文件即代码</p>
+    <div class="panel">
+      <p class="meta">Beta v0.3.10 · macOS 26+ · Rust 原生 · Free $0 / Pro $10 每月</p>
+      <div class="pipe">
+        <div class="step"><div class="n">STEP 1</div><div class="t">设计完成</div><div class="d">每个 frame 落成项目文件夹里的 <code>index.html</code> + <code>style.css</code>，token 是 CSS 变量。</div></div>
+        <div class="arrow">→</div>
+        <div class="step"><div class="n">STEP 2</div><div class="t">agent 读取</div><div class="d"><code>read_frame</code> 取 HTML/CSS、<code>read_styles</code> 取 computed style、<code>get_screenshot</code> 视觉对照。</div></div>
+        <div class="arrow">→</div>
+        <div class="step"><div class="n">STEP 3</div><div class="t">翻译成组件</div><div class="d">官方 workflow：把选中 frame 对齐到仓库已有组件。Cape 本身不产出组件或 token 映射表。</div></div>
+        <div class="arrow">→</div>
+        <div class="step"><div class="n">STEP 4</div><div class="t">无治理层</div><div class="d">没有 Git 集成、没有 design↔code 链接、没有漂移检测、没有签核；<code>export_frame</code> 只出 PNG。</div></div>
+      </div>
+      <h3 class="blk">MCP 工具面（决定了它能做什么）</h3>
+      <ul class="clean">
+        <li><b>读</b> <code>read_page</code> <code>read_selection</code> <code>read_frame</code> <code>read_layers</code> <code>read_styles</code> <code>read_tokens</code> <code>read_image</code> <code>get_screenshot</code></li>
+        <li><b>写</b> <code>write_frame</code>（整帧自包含 HTML）<code>edit_frame</code> <code>set_tokens</code> + <code>apply_tokens</code></li>
+        <li><b>协作</b> <code>read_comments</code> <code>answer_comment</code> <code>generate_image</code> <code>export_frame</code> <code>finish_working</code></li>
+      </ul>
+      <p class="muted">接入：本地 MCP <code>localhost:4510/mcp</code>（端口 4510–4525）+ 免费账号的 Remote MCP（claude.ai / ChatGPT / Codex）。</p>
+    </div>
+  </div>
+
+  <div data-t="elyx">
+    <p class="tool-band"><span class="dot"></span>Elyx · 语义化设计语言 + 工具链</p>
+    <div class="panel">
+      <p class="meta">macOS / Windows / Linux · 编辑器与 CLI 免费 · Pro €20 每月</p>
+      <div class="pipe">
+        <div class="step"><div class="n">STEP 1</div><div class="t">解析后的真相</div><div class="d"><code>elyx tree</code> / <code>find</code> 给出布局、token 绑定、instanceOf、override——不是靠读文本猜。</div></div>
+        <div class="arrow">→</div>
+        <div class="step"><div class="n">STEP 2</div><div class="t">导出样式</div><div class="d"><code>elyx css</code> 每渲染层一个 class，stack→flexbox，token→<code>var(--x-gap, 20px)</code> 带 fallback。</div></div>
+        <div class="arrow">→</div>
+        <div class="step"><div class="n">STEP 3</div><div class="t">token 同源</div><div class="d"><code>elyx tokens</code> 出 JSON；Vite 用 <code>@elyx-design/vite-plugin-tokens</code> 产出<b>带类型</b>的 CSS 变量。</div></div>
+        <div class="arrow">→</div>
+        <div class="step"><div class="n">STEP 4</div><div class="t">组件对应关系</div><div class="d">设计层 <code>meta.code</code> 指向 React 实现，代码侧注释回指文件与层；戏称 agent 不用猜哪份文件相关。</div></div>
+      </div>
+      <h3 class="blk">治理是它真正的差异点</h3>
+      <ul class="clean">
+        <li><b>Git 原生</b> 分支、review、worktree、冲突解决，CI 里跑 <code>elyx diagnostics</code>。</li>
+        <li><b>code components</b> 真实 React 组件跑在画布上；反向也有 <code>elyx code convert</code> 把 tsx 转成 Elyx。</li>
+        <li><b>两个 skill 当契约</b> <code>elyx</code>（读写/校验/渲染/评论）+ <code>elyx-code</code>（设计↔代码概念映射表、更新既有对应的规则）。</li>
+        <li><b>流程可读</b> <code>connections</code> 声明跳转目标，agent 能顺着走完流程。</li>
+      </ul>
+      <div class="quote">"官方 developer handoff 在 Elyx 里不是一个功能，因为我们不需要它；当设计紧挨着代码，它本身就是 agent 最好的上下文。"</div>
+    </div>
+  </div>
+
+  <div data-t="doop">
+    <p class="tool-band"><span class="dot"></span>Doop · 把交付做成产品机制</p>
+    <div class="panel">
+      <p class="meta">Web + 全平台桌面 + iOS · 开源 AGPL-3.0 · Free $0 / Org $20 每编辑 · 可自托管</p>
+      <div class="pipe">
+        <div class="step"><div class="n">STEP 1</div><div class="t">签核</div><div class="d">Ready for dev 绑定<b>具体版本</b>；HTML 或尺寸一变立刻回退成 Needs review。</div></div>
+        <div class="arrow">→</div>
+        <div class="step"><div class="n">STEP 2</div><div class="t">agent 看状态</div><div class="d"><code>get_canvas</code> / <code>get_frame</code> 返回 <code>approvalStatus</code>；只认 <code>ready_for_dev</code> 为当前签核。</div></div>
+        <div class="arrow">→</div>
+        <div class="step"><div class="n">STEP 3</div><div class="t">一份 token 真相</div><div class="d"><code>styleguide.md</code> = token 表格 + <code>:root</code> CSS + 所有风格指南，直接当仓库 <code>DESIGN.md</code>。</div></div>
+        <div class="arrow">→</div>
+        <div class="step"><div class="n">STEP 4</div><div class="t">代码出口</div><div class="d">Copy HTML、CLI <code>pull→push</code> 本地改帧、GitHub PR、以及 PNG/PDF/PSD/Canva/可编辑 Figma。</div></div>
+      </div>
+      <h3 class="blk">细节值得单独看</h3>
+      <ul class="clean">
+        <li><b>审批语义严格</b> agent 可以代为批准（记录为你 + via Claude Code），但<b>不会主动批准</b>，自动化任务永远不能批准。</li>
+        <li><b>token 直出 Tailwind v4</b> <code>@theme</code> 块，<code>--color-*</code> / <code>--spacing-*</code> 命名对齐，<code>bg-primary</code> 直接可用。</li>
+        <li><b>版本历史</b> 每 frame 50 版，按编辑 burst 归并；restore 本身可撤销。</li>
+        <li><b>设计记忆</b> 钉住范本 frame、沉淀风格规则，所有 agent 遵守。</li>
+        <li><b>冲突保护</b> push 携带来源版本，别人改过就退出码 3，<code>doop diff</code> / <code>--force</code>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2. 矩阵 ============ -->
+<section>
+  <div class="sec-head"><span class="sec-num">02</span><h2>关键维度矩阵</h2></div>
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr><th>维度</th><th>Cape</th><th>Elyx</th><th>Doop</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>产物形态</td><td>HTML + CSS 文件（真代码）</td><td><code>.elyx</code> DSL（符号化）</td><td>云端 frame 内的真 HTML</td></tr>
+        <tr><td>落地是否需翻译</td><td><b>需要</b>：HTML → 你的组件</td><td><b>需要</b>：DSL → CSS/组件（有工具链辅助）</td><td><b>需要</b>：HTML → 组件（但 HTML 已在仓库/PR 里）</td></tr>
+        <tr><td>agent 入口</td><td>MCP（本地 / 远程）</td><td><b>CLI + skills</b>，无需 MCP</td><td>MCP + CLI + 内置 agent</td></tr>
+        <tr><td>token → 代码</td><td>CSS 变量，<code>read_tokens</code></td><td><code>elyx tokens</code> + Vite 插件产出<b>带类型</b>变量</td><td>styleguide.md / JSON / CSS / <b>Tailwind @theme</b></td></tr>
+        <tr><td>组件映射</td><td>无，靠 agent 读仓库</td><td><b>code components + <code>meta.code</code> 双向链接</b></td><td>无，靠 styleguide + 仓库约定</td></tr>
+        <tr><td>漂移治理</td><td>无</td><td>Git + <code>elyx diagnostics</code> + CI + drift check 实践</td><td>ready-for-dev 版本绑定 + 审批失效 + 版本历史</td></tr>
+        <tr><td>签核闸门</td><td>无</td><td>review 流程（走 Git）</td><td><b>强：<code>approvalStatus</code> 暴露给 agent</b></td></tr>
+        <tr><td>多人协作</td><td>Pro 同步 + 评论</td><td>Pro 评论 + share link</td><td><b>原生实时多人</b>：光标 / 跟随 / 线程评论 / 活动流</td></tr>
+        <tr><td>原型 / 流程</td><td>无</td><td><code>connections</code> 声明，agent 可读</td><td>可点原型 + <code>data-doop-*</code>，agent 可写</td></tr>
+        <tr><td>平台</td><td>仅 macOS</td><td>macOS / Win / Linux</td><td>Web + 全平台桌面 + iOS</td></tr>
+        <tr><td>开源 / 自托管</td><td>闭源</td><td>编辑器闭源，CLI 免费</td><td><b>AGPL，可自托管</b>（一个 Docker + Postgres）</td></tr>
+        <tr><td>价格（每个编辑）</td><td>$0 / <b>$10</b></td><td>免费 / <b>€20</b> Pro</td><td>$0 / <b>$20</b> Org（自托管 $0）</td></tr>
+        <tr><td>反向 code→design</td><td>粘贴 Figma / Paper 单帧</td><td><code>elyx code convert</code>（tsx→Elyx）</td><td>网页/整站、Figma、PSD、Canva 导入</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ 3. 打分 ============ -->
+<section>
+  <div class="sec-head"><span class="sec-num">03</span><h2>design-to-code 五维主观评分</h2></div>
+  <p class="muted" style="margin-bottom:20px">基于官方文档与工作流推断，非实测；满分 5。请按自己团队的约束重新加权。</p>
+  <div class="scores">
+    <div class="row">
+      <div class="lab">路径长度<small>从「设计定稿」到「代码落地」的步骤与摩擦</small></div>
+      <div class="bars">
+        <div class="bar" data-t="cape"><span class="who">Cape</span><span class="track"><span class="fill" style="width:92%"></span></span><span class="val">4.6</span></div>
+        <div class="bar" data-t="doop"><span class="who">Doop</span><span class="track"><span class="fill" style="width:80%"></span></span><span class="val">4.0</span></div>
+        <div class="bar" data-t="elyx"><span class="who">Elyx</span><span class="track"><span class="fill" style="width:62%"></span></span><span class="val">3.1</span></div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="lab">token / 设计系统保真<small>颜色、间距、字体的语义是否能一路带到代码</small></div>
+      <div class="bars">
+        <div class="bar" data-t="elyx"><span class="who">Elyx</span><span class="track"><span class="fill" style="width:92%"></span></span><span class="val">4.6</span></div>
+        <div class="bar" data-t="doop"><span class="who">Doop</span><span class="track"><span class="fill" style="width:88%"></span></span><span class="val">4.4</span></div>
+        <div class="bar" data-t="cape"><span class="who">Cape</span><span class="track"><span class="fill" style="width:64%"></span></span><span class="val">3.2</span></div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="lab">组件对应关系<small>设计里的东西能不能明确指向仓库里那个组件</small></div>
+      <div class="bars">
+        <div class="bar" data-t="elyx"><span class="who">Elyx</span><span class="track"><span class="fill" style="width:90%"></span></span><span class="val">4.5</span></div>
+        <div class="bar" data-t="doop"><span class="who">Doop</span><span class="track"><span class="fill" style="width:52%"></span></span><span class="val">2.6</span></div>
+        <div class="bar" data-t="cape"><span class="who">Cape</span><span class="track"><span class="fill" style="width:44%"></span></span><span class="val">2.2</span></div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="lab">漂移与一致性<small>设计改了之后，代码会不会悄悄落后</small></div>
+      <div class="bars">
+        <div class="bar" data-t="elyx"><span class="who">Elyx</span><span class="track"><span class="fill" style="width:88%"></span></span><span class="val">4.4</span></div>
+        <div class="bar" data-t="doop"><span class="who">Doop</span><span class="track"><span class="fill" style="width:86%"></span></span><span class="val">4.3</span></div>
+        <div class="bar" data-t="cape"><span class="who">Cape</span><span class="track"><span class="fill" style="width:24%"></span></span><span class="val">1.2</span></div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="lab">团队与交付闸门<small>谁批准了什么版本、多人同时在线、能否自托管</small></div>
+      <div class="bars">
+        <div class="bar" data-t="doop"><span class="who">Doop</span><span class="track"><span class="fill" style="width:94%"></span></span><span class="val">4.7</span></div>
+        <div class="bar" data-t="elyx"><span class="who">Elyx</span><span class="track"><span class="fill" style="width:70%"></span></span><span class="val">3.5</span></div>
+        <div class="bar" data-t="cape"><span class="who">Cape</span><span class="track"><span class="fill" style="width:40%"></span></span><span class="val">2.0</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4. 怎么选 ============ -->
+<section>
+  <div class="sec-head"><span class="sec-num">04</span><h2>怎么选</h2></div>
+  <div class="choice">
+    <div class="card" data-t="cape">
+      <h4>要速度，人少，不需要治理</h4>
+      <p class="for">独立开发者 / 小团队原型</p>
+      <ul>
+        <li>帧就是 HTML/CSS 文件，MCP 直读，三者中最短路径</li>
+        <li>原生 Rust，内存与下载体积最小</li>
+        <li>免费版本地全功能，无限 MCP 调用</li>
+      </ul>
+      <p class="cost">代价：<b>无 Git / 无链接 / 无签核</b>，Beta 且仅 macOS</p>
+    </div>
+    <div class="card" data-t="elyx">
+      <h4>设计系统要长期与代码同源</h4>
+      <p class="for">有设计系统、走 PR review 的产品团队</p>
+      <ul>
+        <li>唯一提供设计↔代码双向链接的方案</li>
+        <li>带类型 token 管线，Vite 直接消费</li>
+        <li>Git 分支 / review / worktree / CI 诊断齐全</li>
+      </ul>
+      <p class="cost">代价：<b>要学一门新 DSL</b>，产物仍需翻译</p>
+    </div>
+    <div class="card" data-t="doop">
+      <h4>要协作、要签核、要能自托管</h4>
+      <p class="for">多角色评审 + 合规敏感的团队</p>
+      <ul>
+        <li>ready-for-dev 绑定版本，审批会失效</li>
+        <li>styleguide.md 当 DESIGN.md，Tailwind 直出</li>
+        <li>AGPL 可自托管，GitHub PR 闭环</li>
+      </ul>
+      <p class="cost">代价：<b>AGPL 网络 copyleft</b>，设计质量靠 agent 写的 HTML</p>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>一个务实的组合判断：</b>三者其实解决不同环节，可以叠——Cape / Doop 做快速探索与多方案，
+    Elyx 做沉淀到设计系统并和代码双向锚定。如果只能选一个、且团队已经在用 agent 写前端：
+    <b>Doop</b>（流程最完整、开源可控）或 <b>Elyx</b>（治理最严谨、产物最可读）优先于 Cape。
+    Cape 更接近「带画布的 agent 前端生成器」，而不是设计系统基础设施。
+  </div>
+
+  <div class="note" style="background:#F7F6FF;border-color:#DCD8F5;border-left-color:var(--elyx);color:#37335C">
+    <b>注意 benchmark 的来源：</b>Cape 官网的「比 Figma 省 52% token、快 50%」是厂商自测，样本为每种工具 4 次运行，
+    且 Elyx / pen.dev 那两组是未完成的设计。把它当作方向性参考，不要当结论。
+  </div>
+</section>
+
+<footer>
+  <h5>来源（抓取于 2026-12）</h5>
+  <ul>
+    <li><b>Cape</b> — <code>cape.so</code> · <code>/pricing</code> · <code>/docs</code> · <code>/docs/mcp</code> · <code>/docs/tools</code> · <code>/workflows</code> · <code>/compare</code></li>
+    <li><b>Elyx</b> — <code>elyx.design/docs</code> · <code>/docs/ai/elyx-cli</code> · <code>/docs/ai/elyx-skills-plugin</code> · <code>/docs/editor/exporting-designs</code> · <code>/docs/reference/designing-elyx-in-elyx</code> · <code>/docs/pro/accounts-and-pro</code> · <code>/llms.txt</code></li>
+    <li><b>Doop</b> — <code>doop.design/docs</code> · <code>/docs/get-started</code> · <code>/docs/cli</code> · <code>/docs/handoff</code> · <code>/docs/tokens</code> · <code>/pricing</code> · <code>github.com/doop-design/doop</code></li>
+  </ul>
+  <p style="margin:0 0 8px">协议与价格随产品迭代变动；接入前请以官网当前文档为准。</p>
+  <a href="design-to-code-framework-fit.html" style="color:var(--elyx);font-size:13px">→ 深挖：产物形态 × 框架适配度（React / Vue / Tailwind / 非 Web 目标）</a>
+</footer>
+
+</div>
+</body>
+</html>

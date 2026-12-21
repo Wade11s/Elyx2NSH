@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NSH × Elyx 的中间件应该长什么样</title>
+<style>
+  :root{
+    --bg:#FBF9F6; --surface:#FFF; --ink:#16150F; --ink-2:#4A4740; --ink-3:#7C776C;
+    --line:#E7E2D9; --line-strong:#D6CFC2;
+    --elyx:#4F46C8; --elyx-soft:#EEEDFB;
+    --nsh:#B4322B; --nsh-soft:#FBEBE9;
+    --ok:#0B7F63; --ok-bg:#E6F4F0;
+    --part:#B4720F; --part-bg:#FBEFDC;
+    --no:#A32B22; --no-bg:#FBE8E5;
+    --code:#24231D; --radius:14px;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:400 16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Inter","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 28px 120px}
+  [data-t="elyx"]{--c:var(--elyx);--cs:var(--elyx-soft)}
+  [data-t="nsh"]{--c:var(--nsh);--cs:var(--nsh-soft)}
+
+  header.hero{padding:72px 0 40px;border-bottom:1px solid var(--line)}
+  .kicker{display:inline-flex;align-items:center;gap:8px;font:600 11.5px/1 var(--mono);
+    letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin:0 0 22px}
+  .kicker::before{content:"";width:26px;height:1px;background:var(--line-strong)}
+  h1{margin:0 0 18px;font-size:clamp(28px,4.2vw,44px);line-height:1.18;letter-spacing:-.02em;font-weight:680}
+  h1 em{font-style:normal;color:var(--ink-3)}
+  .lede{max-width:74ch;margin:0;font-size:17px;color:var(--ink-2)}
+  .lede b{color:var(--ink);font-weight:620}
+
+  .verdict{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--elyx);
+    border-radius:var(--radius);padding:22px 24px;margin:32px 0 0}
+  .verdict .h{font:600 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;
+    color:var(--elyx);margin:0 0 12px}
+  .verdict p{margin:0 0 10px;font-size:16px}
+  .verdict p:last-child{margin:0}
+  .verdict b{font-weight:660}
+  .formula{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 0;font:600 12px/1 var(--mono)}
+  .chip{background:#F3EFE6;border:1px solid var(--line-strong);border-radius:8px;padding:8px 11px;color:var(--ink-2)}
+  .plus{color:var(--ink-3);font-weight:400}
+
+  section{padding:56px 0 0}
+  .sec-head{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:26px}
+  .sec-num{font:600 12px/1 var(--mono);color:var(--ink-3);letter-spacing:.1em}
+  h2{margin:0;font-size:clamp(21px,2.6vw,28px);letter-spacing:-.015em;font-weight:660}
+  h3.blk{margin:30px 0 10px;font-size:16.5px}
+  h4.mini{margin:22px 0 8px;font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+  p{margin:0 0 14px}
+  .muted{color:var(--ink-3);font-size:14px}
+  ul.clean{list-style:none;padding:0;margin:0 0 16px}
+  ul.clean li{position:relative;padding-left:20px;margin:0 0 9px;color:var(--ink-2)}
+  ul.clean li::before{content:"";position:absolute;left:4px;top:.72em;width:5px;height:5px;border-radius:50%;background:var(--line-strong)}
+  ul.clean li b{color:var(--ink);font-weight:600}
+
+  code{font:500 .875em/1.55 var(--mono);background:#F1EDE5;border:1px solid #E7E1D6;
+    padding:.1em .38em;border-radius:5px;color:#413C33;white-space:nowrap}
+  pre{background:var(--code);color:#E8E4DA;border-radius:11px;padding:16px 18px;overflow-x:auto;
+    margin:0 0 14px;font:500 12.5px/1.72 var(--mono)}
+  pre .c{color:#8A8577}
+  pre .k{color:#9FD8C0}
+  pre .s{color:#E6B98A}
+  pre .t{color:#A8C7F0}
+  pre .n{color:#D8A6F0}
+
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+  table{border-collapse:collapse;width:100%;min-width:800px;font-size:13.8px}
+  th,td{text-align:left;padding:12px 15px;vertical-align:top;border-bottom:1px solid var(--line)}
+  thead th{position:sticky;top:0;background:#F6F2EA;font:600 11.5px/1.25 var(--mono);
+    letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);border-bottom:1px solid var(--line-strong);z-index:2}
+  tbody tr:hover{background:#FCFAF5}
+  tbody tr:last-child td{border-bottom:none}
+  td:first-child{font-weight:600;white-space:nowrap}
+  td{color:var(--ink-2)} td b{color:var(--ink);font-weight:640}
+  td code{font-size:12px}
+
+  .tag{display:inline-block;font:700 10px/1 var(--mono);letter-spacing:.05em;
+    padding:3px 6px;border-radius:4px;white-space:nowrap}
+  .tag.y{background:var(--ok-bg);color:var(--ok)}
+  .tag.m{background:var(--part-bg);color:var(--part)}
+  .tag.n{background:var(--no-bg);color:var(--no)}
+
+  .flow{display:grid;gap:10px;margin:0 0 18px}
+  .frow{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:start;
+    background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+  @media(max-width:760px){.frow{grid-template-columns:1fr;gap:6px}}
+  .frow .lbl{font:600 11px/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--c)}
+  .frow .lbl small{display:block;font:500 11px/1.5 var(--mono);letter-spacing:0;
+    text-transform:none;color:var(--ink-3);margin-top:3px}
+  .frow .b{font-size:14.5px;color:var(--ink-2);min-width:0}
+  .frow .b b{color:var(--ink);font-weight:640}
+  .frow .b code{font-size:12px}
+
+  .rules{counter-reset:r;display:grid;gap:10px}
+  .rule{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .rule .h{display:flex;align-items:baseline;gap:10px;margin:0 0 6px}
+  .rule .h::before{counter-increment:r;content:"C" counter(r);font:700 11px/1 var(--mono);
+    color:var(--ink-3);background:#F3EFE6;border-radius:5px;padding:3px 6px}
+  .rule .h strong{font-size:15px;font-weight:660}
+  .rule p{margin:0;font-size:14px;color:var(--ink-2)}
+  .rule p b{color:var(--ink)}
+
+  .note{background:#FFFDF6;border:1px solid #EDE3C8;border-left:3px solid #D6A93A;border-radius:11px;
+    padding:14px 18px;margin:18px 0;font-size:14.5px;color:#4E4530}
+  .note b{color:#3A3320}
+  .note.blue{background:#F7F6FF;border-color:#DCD8F5;border-left-color:var(--elyx);color:#37335C}
+  .note.red{background:#FDF4F2;border-color:#F0D6D1;border-left-color:var(--nsh);color:#4A2A26}
+  .note.green{background:#F1FAF7;border-color:#CBEAE0;border-left-color:var(--ok);color:#204A3E}
+
+  .phases{display:grid;gap:8px;margin:0 0 8px}
+  .ph{display:grid;grid-template-columns:56px 1fr auto;gap:14px;align-items:baseline;
+    background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+  .ph .v{font:700 12px/1 var(--mono);color:var(--ink-3)}
+  .ph .t{font-size:14.5px;color:var(--ink-2)}
+  .ph .t b{color:var(--ink);font-weight:640}
+  .ph .w{font:600 11px/1 var(--mono);color:var(--ink-3);white-space:nowrap}
+  .ph.now{border-color:#CDE4DC;background:#FAFEFC}
+
+  footer{margin-top:60px;border-top:1px solid var(--line);padding-top:22px;font-size:13px;color:var(--ink-3)}
+  footer h5{margin:0 0 10px;font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase}
+  footer ul{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:5px}
+  footer code{white-space:normal;word-break:break-all}
+  .back{display:inline-block;margin:4px 12px 0 0;font-size:13px;color:var(--elyx)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <p class="kicker">Deep dive · 06 · Integration design</p>
+  <h1>NSH × Elyx 的中间件<br><em>应该是一台编译期契约生成器，不是一个运行时桥</em></h1>
+  <p class="lede">
+    先排除一个直觉：<b>运行时中间件在这里不存在</b>——NSH 不能、也不应该在运行时读 <code>.elyx</code>。
+    所以"中间件"只能是<b>离线、确定性、可审查的构建期管线</b>。而它的形态不该是一个服务或插件，
+    应该是三件很薄的东西：<b>策略（数据）+ 生成器（几百行）+ 生成物（提交进仓库）</b>。
+  </p>
+
+  <div class="verdict">
+    <div class="h">推荐形态</div>
+    <p><b>一个零依赖的单文件 CLI</b>（<code>scripts/design.mjs</code>），从 <code>elyx</code> 的 JSON 输出生成<b>一份中立的 IR</b>，
+        再发射到各端；配一份<b>策略文件</b> <code>design/contract.json</code>（角色名、scale、效果白名单、组件名册），
+        以及 <code>--check</code> 模式在 CI 里做漂移与合规检查。</p>
+    <div class="formula">
+      <span class="chip">contract.json</span><span class="plus">+</span>
+      <span class="chip">design.mjs sync/check</span><span class="plus">+</span>
+      <span class="chip">generated artifacts (committed)</span>
+    </div>
+    <p style="margin-top:14px;font-size:14.5px;color:var(--ink-3)">
+      不是 MCP server，不是构建插件，不是 watch 常驻进程，更不是自己写 <code>.elyx</code> 解析器。
+    </p>
+  </div>
+</header>
+
+<!-- 01 -->
+<section>
+  <div class="sec-head"><span class="sec-num">01</span><h2>为什么不能是运行时中间件</h2></div>
+  <ul class="clean">
+    <li><b>NSH 没有解析器，也没有 Node。</b>Rust 模式下没有 JS 引擎；即便 TSX 模式跑 QuickJS，也不该在启动时读设计文件——启动开销与错误面都不可接受。</li>
+    <li><b><code>.elyx</code> 的语义只有 Elyx CLI 解得对。</b>导入、组件实例、override、<code>@context</code>、<code>@variant</code> 都要解析后才成立；自己写解析器等于追着一个会变的 DSL 复刻语义，必错且难查。</li>
+    <li><b>运行时中间件会掩盖漂移。</b>值在运行时才算，说明仓库里没有"当前设计是什么"的确定答案；review、diff、CI 全部失效。</li>
+  </ul>
+  <div class="note red">
+    <b>一句话：</b>这套组合里，"中间件"的职责不是<b>连接</b>两个系统，而是<b>把设计意图固化成仓库里可 diff 的产物</b>。
+    凡是需要常驻进程、端口、鉴权、网络的部分，都在解决错误的问题。
+  </div>
+</section>
+
+<!-- 02 -->
+<section>
+  <div class="sec-head"><span class="sec-num">02</span><h2>三件套：策略 / 生成器 / 产物</h2></div>
+  <div class="flow">
+    <div class="frow" data-t="elyx">
+      <div class="lbl">输入<small>只经 CLI</small></div>
+      <div class="b"><code>elyx tokens &lt;file&gt;</code> 拿结构化 token（name / scope / type / value / context）；<code>elyx tree</code> 与 <code>elyx css --format json</code> 只作为 <b>agent 的参考输入</b>，不进生成管线。</div>
+    </div>
+    <div class="frow" data-t="elyx">
+      <div class="lbl">策略<small>数据，不是代码</small></div>
+      <div class="b"><code>design/contract.json</code>：允许的角色名、spacing/radius 合法步进、效果白名单、组件名册、context↔主题映射。改规则 = 改 JSON + review，不需要改脚本。</div>
+    </div>
+    <div class="frow" data-t="nsh">
+      <div class="lbl">生成器<small>纯函数</small></div>
+      <div class="b"><code>scripts/design.mjs</code>：<code>sync</code> 写产物、<code>check</code> 只校验不写。零依赖、无网络、无时间戳、输出稳定排序。<b>约 300–500 行，一个文件。</b></div>
+    </div>
+    <div class="frow" data-t="nsh">
+      <div class="lbl">IR<small>唯一规范产物</small></div>
+      <div class="b"><code>design/generated/theme.json</code>：与框架无关的语义层（角色 → 每主题的值、radius、spacing 档、shadow 档、type 档）。所有其它产物都由它派生。</div>
+    </div>
+    <div class="frow" data-t="nsh">
+      <div class="lbl">发射器<small>薄，且各管一段</small></div>
+      <div class="b"><code>nsh.json</code> 的 theme 段（标记内替换）、<code>src/theme.generated.ts</code>（TSX 模式，<code>as const</code> + 角色联合类型）、<code>src/theme.generated.rs</code>（Rust 模式常量）。</div>
+    </div>
+    <div class="frow" data-t="nsh">
+      <div class="lbl">校验<small>CI 唯一入口</small></div>
+      <div class="b"><code>design check</code>：重新生成后与提交物逐字节比对 + 策略合规 + 角色引用完整性（代码里用到但主题里没有的角色）。</div>
+    </div>
+  </div>
+
+<pre><span class="c"># 仓库里的形状</span>
+.
+├── design/
+│   ├── contract.json            <span class="c"># 策略（人 review）</span>
+│   ├── tokens/*.elyx            <span class="c"># 唯一可写 source</span>
+│   ├── screens/*.elyx
+│   ├── generated/
+│   │   ├── theme.json           <span class="c"># IR（提交）</span>
+│   │   └── manifest.json        <span class="c"># 源哈希 + 版本，用于 check</span>
+│   └── baselines/*.png          <span class="c"># 可选：视觉基准</span>
+├── scripts/design.mjs           <span class="c"># 中间件本体</span>
+├── nsh.json                     <span class="c"># theme 段为生成区</span>
+└── src/theme.generated.ts       <span class="c"># 生成物（TSX / Rust 各一份）</span></pre>
+
+  <div class="note blue">
+    <b>为什么坚持"生成物提交进仓库"：</b>只有这样 diff 才有意义 —— review 时能看见"这次改了 <code>primary</code> 的深色值"，
+    CI 能判定漂移，agent 也能在不跑任何工具的情况下读到当前设计契约。<b>不提交生成物 = 把可审查性换成了构建时长。</b>
+  </div>
+</section>
+
+<!-- 03 -->
+<section>
+  <div class="sec-head"><span class="sec-num">03</span><h2>CLI 面：只开五个命令</h2></div>
+<pre><span class="c"># 日常</span>
+design sync                  <span class="c"># 重新生成 IR + 各端产物（幂等）</span>
+design check                 <span class="c"># CI：漂移 + 策略 + 引用完整性，不写文件</span>
+
+<span class="c"># 排查（这两个决定了它值不值得存在）</span>
+design explain primary       <span class="c"># 来源 elyx 文件:token、各 context 的值、生成的类名</span>
+design who-uses primary      <span class="c"># 代码里哪些文件引用了它（bg-primary / token("primary")）</span>
+
+<span class="c"># 可选糖</span>
+design render Home           <span class="c"># 包一层 elyx render → .design-cache/home.png</span></pre>
+  <p class="muted">退出码要固定下来，否则 CI 没法分支处理：<code>0</code> 通过；<code>1</code> 产物漂移；<code>2</code> 策略违规；<code>3</code> 环境问题（elyx 缺失或版本不符）。</p>
+
+  <h3 class="blk">产物样例（IR 与两个发射结果）</h3>
+<pre><span class="c">// design/generated/theme.json —— 中立的 IR</span>
+{
+  <span class="k">"schema"</span>: 1,
+  <span class="k">"source"</span>: { <span class="k">"elyx"</span>: <span class="s">"1.x"</span>, <span class="k">"hash"</span>: <span class="s">"9f2c…"</span> },
+  <span class="k">"roles"</span>: {
+    <span class="k">"primary"</span>:    { <span class="k">"light"</span>: <span class="s">"#4F46C8"</span>, <span class="k">"dark"</span>: <span class="s">"#8B84FF"</span> },
+    <span class="k">"background"</span>: { <span class="k">"light"</span>: <span class="s">"#FFFFFF"</span>, <span class="k">"dark"</span>: <span class="s">"#0B0B0C"</span> }
+  },
+  <span class="k">"radius"</span>: { <span class="k">"base"</span>: 14, <span class="k">"sm"</span>: 8, <span class="k">"lg"</span>: 20 },
+  <span class="k">"space"</span>:  [0, 4, 8, 12, 16, 24, 32],
+  <span class="k">"shadow"</span>: [<span class="s">"sm"</span>, <span class="s">"md"</span>, <span class="s">"lg"</span>]
+}</pre>
+<pre><span class="c">// src/theme.generated.ts —— TSX 侧：类型化，不是字符串魔法</span>
+<span class="k">export const</span> theme = { primary: <span class="s">"#4F46C8"</span>, background: <span class="s">"#FFFFFF"</span>, … } <span class="k">as const</span>;
+<span class="k">export type</span> Role = keyof <span class="k">typeof</span> theme;
+<span class="k">export const</span> role = (r: Role) =&gt; token(r);   <span class="c">// 编译期就挡住错名</span></pre>
+<pre><span class="c">// src/theme.generated.rs —— Rust 侧：include 即可，构建期不依赖 Node</span>
+<span class="k">pub const</span> PRIMARY: u32 = 0x4F46C8;
+<span class="k">pub const</span> RADIUS: f32 = 14.0;
+<span class="c">// 或 pub static THEME: &amp;str = include_str!("../design/generated/theme.json");</span></pre>
+</section>
+
+<!-- 04 -->
+<section>
+  <div class="sec-head"><span class="sec-num">04</span><h2>六个工程约束（不做这几条，它会在三个月后变成负担）</h2></div>
+  <div class="rules">
+    <div class="rule"><div class="h"><strong>绝不自己解析 <code>.elyx</code></strong></div>
+      <p>只调用 <code>elyx</code>、只吃 JSON。DSL 变了自己跟着坏；CLI 变了会明确报错。这是<b>唯一正确的耦合点</b>。</p></div>
+    <div class="rule"><div class="h"><strong>输出必须逐字节确定</strong></div>
+      <p>键排序固定、数字格式化固定、<b>不写时间戳</b>、不写绝对路径。否则 <code>--check</code> 会随机失败，团队两天内就会把它关掉。</p></div>
+    <div class="rule"><div class="h"><strong>只做标记内替换，且原子写</strong></div>
+      <p><code>nsh.json</code> 里用 <code>// BEGIN GENERATED</code> / <code>// END GENERATED</code>；标记缺失就报错退出，绝不追加。<b>写临时文件再 rename</b>，避免半截文件被 <code>nsh build</code> 读到。</p></div>
+    <div class="rule"><div class="h"><strong>先出 IR，再发射</strong></div>
+      <p>不允许"直接从 <code>elyx tokens</code> 拼字符串到 <code>nsh.json</code>"。有 IR 才能：加第二个发射目标（TSX/Rust）、写 <code>explain</code>、做跨端一致性检查。</p></div>
+    <div class="rule"><div class="h"><strong>版本写进产物</strong></div>
+      <p><code>schema</code>、<code>elyx --version</code>、生成器版本都进 <code>manifest.json</code>；不匹配时 <code>check</code> 给出明确修复指令，而不是输出一堆无意义 diff。</p></div>
+    <div class="rule"><div class="h"><strong>只做 token 与名册，不生成 UI</strong></div>
+      <p>不要让它长成"从 <code>elyx tree</code> 生成 JSX / Rust 视图"。那会产出没人敢改的代码，且每次设计改动都变成大面积 diff。<b>布局交给 agent + 映射表。</b></p></div>
+  </div>
+</section>
+
+<!-- 05 -->
+<section>
+  <div class="sec-head"><span class="sec-num">05</span><h2>七种候选形态的裁决</h2></div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>形态</th><th>能得到什么</th><th>代价 / 风险</th><th>裁决</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>纯 Skill / 文档约定</td>
+          <td>零工程成本；agent 直接读懂映射表</td>
+          <td><b>没有执行力</b>：改名、越界值、漏改都无人发现；三个月后必然漂移</td>
+          <td><span class="tag m">必须，但只作策略层</span></td>
+        </tr>
+        <tr>
+          <td>CLI + 生成物（本页主张）</td>
+          <td>确定性、可 diff、可 CI、可 <code>explain</code>；离线、无运维</td>
+          <td>需要维护一个几百行脚本 + 一份 schema；生成物要进 Git</td>
+          <td><span class="tag y">主形态</span></td>
+        </tr>
+        <tr>
+          <td>MCP server</td>
+          <td>agent 无 shell 时也能用；统一工具面</td>
+          <td>与 <code>elyx</code> CLI 重复；占 context；需要常驻进程与鉴权；<b>NSH 开发场景里 agent 本来就有 shell</b></td>
+          <td><span class="tag n">不做</span></td>
+        </tr>
+        <tr>
+          <td>构建插件 / prebuild hook</td>
+          <td>少一步手敲 <code>sync</code></td>
+          <td>把生成藏进构建 → 生成物可能没提交、CI 看不出漂移</td>
+          <td><span class="tag m">只作可选糖，真正的闸门在 CI</span></td>
+        </tr>
+        <tr>
+          <td>watch 常驻进程</td>
+          <td>保存即更新，DX 好</td>
+          <td>生命周期、端口、文件锁、多人协作时的"我的 watcher 和你的不同步"</td>
+          <td><span class="tag m">只作 <code>sync --watch</code>，默认关闭</span></td>
+        </tr>
+        <tr>
+          <td>Rust crate 解析 <code>.elyx</code></td>
+          <td>不依赖 Node / CLI</td>
+          <td>复刻语义（实例、override、context）几乎必错；DSL 升级即破产</td>
+          <td><span class="tag n">禁止</span></td>
+        </tr>
+        <tr>
+          <td>代码生成器（<code>tree</code> → JSX / Rust 视图）</td>
+          <td>看起来"一步到代码"</td>
+          <td>产物不可维护、diff 爆炸、无法表达状态与动效；agent 反而被牵着走</td>
+          <td><span class="tag n">禁止</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note">
+    <b>判断标准只有一条：</b>这个形态是否让"当前设计契约"在仓库里<b>有一份确定的、可 diff 的表示</b>。
+    服务、插件、守护进程都在优化"同步的即时性"，而这里真正贵的是"同步的可审查性"。
+  </div>
+</section>
+
+<!-- 06 -->
+<section>
+  <div class="sec-head"><span class="sec-num">06</span><h2><code>check</code> 能查什么，查不了什么</h2></div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>检查项</th><th>做法</th><th>可靠性</th></tr></thead>
+      <tbody>
+        <tr><td>生成物与源一致</td><td><code>sync</code> 到内存 → 与提交物逐字节比对</td><td><span class="tag y">确定</span></td></tr>
+        <tr><td>角色命名合规</td><td>对照 <code>contract.json</code> 的正则与保留词（Tailwind 调色板名）</td><td><span class="tag y">确定</span></td></tr>
+        <tr><td>spacing / radius 步进</td><td>值必须命中允许集合，越界需在白名单里且写明归属</td><td><span class="tag y">确定</span></td></tr>
+        <tr><td>角色被删但代码仍在用</td><td>grep <code>src/**</code> 的 <code>bg-&lt;role&gt;</code> / <code>token("&lt;role&gt;"</code> / <code>theme().&lt;role&gt;</code>，反查 IR</td><td><span class="tag m">高（可用注释白名单压假阳性）</span></td></tr>
+        <tr><td>组件名册完整性</td><td>名册里的每个 Elyx 组件都要有实现归属；反向列出"实现了但名册没有"</td><td><span class="tag m">中（依赖人维护名册）</span></td></tr>
+        <tr><td>上下文覆盖</td><td>每个角色的 light/dark 是否都取值（缺 dark 值 = 继承或报错，按策略）</td><td><span class="tag y">确定</span></td></tr>
+        <tr><td>视觉一致性</td><td><code>elyx render</code> 基准图 ↔ 运行截图，像素/感知比对</td><td><span class="tag n">低（需容忍度，容易变成噪声）</span></td></tr>
+        <tr><td>布局是否"翻译对了"</td><td>无法静态判定：只能靠 agent + 人看截图</td><td><span class="tag n">不可查</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">最后一行很重要：<b>别把"能不能自动验证布局"当目标</b>。中间件管的是"值、名字、引用"，管不了"结构与意图"。</p>
+</section>
+
+<!-- 07 -->
+<section>
+  <div class="sec-head"><span class="sec-num">07</span><h2>分期：v0 一天能写完</h2></div>
+  <div class="phases">
+    <div class="ph now"><div class="v">v0</div><div class="t"><b>token → 一个 IR + 一个发射目标</b>（先只做 TSX 的 <code>theme.generated.ts</code>）。300 行左右，够用。</div><div class="w">1 天</div></div>
+    <div class="ph"><div class="v">v1</div><div class="t"><b><code>check</code> + CI 闸门</b>：漂移、命名、步进。这一步之后才敢让多人同时改设计。</div><div class="w">2–3 天</div></div>
+    <div class="ph"><div class="v">v2</div><div class="t"><b>Rust 发射器 + <code>explain</code> / <code>who-uses</code></b>：团队开始天天用它排查，才算真的落地。</div><div class="w">3–5 天</div></div>
+    <div class="ph"><div class="v">v3</div><div class="t"><b>组件名册与引用完整性</b>：把"设计与实现对不上"从口头约定变成失败退出码。</div><div class="w">1 周</div></div>
+    <div class="ph"><div class="v">v4</div><div class="t"><b>视觉基准（可选）</b>：只对 5–10 个关键屏做，别铺开。</div><div class="w">按需</div></div>
+  </div>
+  <div class="note green">
+    <b>反模式排序：</b>先做视觉回归（噪声大、收益晚）＞ 先做 MCP（重复造轮子）＞ 先做 UI 生成（产物没人敢改）。
+    正确顺序永远是：<b>先让值有唯一真相，再让名字有约束，最后才谈视觉自动化。</b>
+  </div>
+</section>
+
+<!-- 08 -->
+<section>
+  <div class="sec-head"><span class="sec-num">08</span><h2>什么时候该升级形态</h2></div>
+  <ul class="clean">
+    <li><b>单一 App、单一主题</b> → 保持 CLI + IR。别加层。</li>
+    <li><b>多品牌 / 多主题（<code>brand</code> context 超过 2 个）</b> → 在 IR 里加 <code>themes</code> 维度与"角色 → 主题值"矩阵，发射器生成 <code>ThemeScope</code> 片段；生成器仍是同一份脚本。</li>
+    <li><b>多端（桌面 + 移动 + TUI）共用一套语义</b> → 保持一个 IR，按目标增加发射器；<b>不要</b>为每个端各写一份 token 真相。</li>
+    <li><b>设计项目本身被多个仓库消费</b> → 这时候才考虑把生成器发布成一个版本化的包（npm/内部 registry），并把 <code>theme.json</code> 当作它的公开 API。仍然不是服务。</li>
+    <li><b>需要"设计变更 → PR"的自动化</b> → 在 CI 里加一个 job：<code>design check</code> 失败时自动开 issue / 评论，而不是加一个新的常驻系统。</li>
+  </ul>
+</section>
+
+<footer>
+  <h5>这份建议的依据</h5>
+  <ul>
+    <li><b>Elyx 侧</b> — <code>elyx tokens</code> 输出 name / scope / type / value / context 的结构化 JSON；<code>elyx tree</code>、<code>elyx css --format json</code>、<code>elyx diagnostics --importers</code>、<code>elyx project-config</code> 为只读查询；<code>elyx-code</code> skill 明确"导入、实例、override 只能通过 CLI 解析"。</li>
+    <li><b>NSH 侧</b> — <code>class</code> 为 Tailwind v4 固定 scale、未知静态类只 warn 且不生效；theme roles 定义在 <code>nsh.json</code> 并生成 <code>bg-&lt;role&gt;</code> 与类型化 <code>token()</code>；构建/检查/测试入口为 <code>nsh check</code> / <code>nsh build</code> / <code>nsh test</code>。</li>
+    <li><b>工程约束</b> — 幂等与原子写在生成器里实现，不依赖团队记忆；退出码约定使 CI 能区分"漂移"与"违规"与"环境坏"。</li>
+  </ul>
+  <p style="margin:0 0 6px">本页是集成形状的建议，不是官方方案；键名与命令以实际 <code>elyx</code> / <code>nsh</code> 版本为准。</p>
+  <a class="back" href="cape-elyx-doop.html">← 总览</a>
+  <a class="back" href="design-to-code-framework-fit.html">← Web 框架适配</a>
+  <a class="back" href="design-to-gpui-nsh.html">← GPUI / NSH 适配</a>
+  <a class="back" href="design-elyx-nsh-contract.html">← Elyx × NSH 契约</a>
+  <a class="back" href="nsh-without-react.html">← NSH 没有 React 的代价</a>
+</footer>
+
+</div>
+</body>
+</html>
