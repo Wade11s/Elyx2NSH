@@ -9,7 +9,7 @@
     "elyx2nsh:doctor": "node scripts/elyx2nsh.mjs doctor",
     "elyx2nsh:baseline": "node scripts/elyx2nsh.mjs baseline",
     "elyx2nsh:verify-baselines": "node scripts/elyx2nsh.mjs baseline --verify",
-    "test": "node --test tests/",
+    "test": "node --test tests/*.test.mjs",
     "verify": "bash scripts/verify.sh"
   },
   "bin": {

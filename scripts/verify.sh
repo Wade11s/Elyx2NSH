@@ -7,7 +7,7 @@ echo "== design check (drift, policy, references) =="
 node scripts/elyx2nsh.mjs check
 
 echo "== node tests (middleware, fixtures, exit codes) =="
-node --test tests/
+node --test tests/*.test.mjs
 
 echo "== nsh check (TSX app types the generated theme) =="
 (cd app && nsh check)
