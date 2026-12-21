@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 echo "== design check (drift, policy, references) =="
-node scripts/design.mjs check
+node scripts/elyx2nsh.mjs check
 
 echo "== node tests (middleware, fixtures, exit codes) =="
 node --test tests/
@@ -27,6 +27,6 @@ echo "== cargo test (Rust constants match the IR) =="
 (cd app-rs && cargo test --quiet)
 
 echo "== baselines (Elyx renders are reproducible) =="
-node scripts/design.mjs baseline --verify
+node scripts/elyx2nsh.mjs baseline --verify
 
 echo "all green"

@@ -292,7 +292,7 @@
   <span class="k">"scripts"</span>: {
     <span class="k">"tokens:sync"</span>:  <span class="s">"node scripts/tokens-sync.mjs --write"</span>,
     <span class="k">"tokens:check"</span>: <span class="s">"node scripts/tokens-sync.mjs --check"</span>,
-    <span class="k">"design:check"</span>: <span class="s">"elyx diagnostics --importers design"</span>,
+    <span class="k">"elyx2nsh:check"</span>: <span class="s">"elyx diagnostics --importers design"</span>,
     <span class="k">"design:render"</span>: <span class="s">"elyx render design/screens/Home.elyx -o .design-cache/home.png"</span>,
     <span class="k">"ui:check"</span>: <span class="s">"nsh check &amp;&amp; nsh build &amp;&amp; nsh test"</span>
   }
@@ -412,7 +412,7 @@ auditScale(tokens);   <span class="c">// 间距/圆角越界即非零退出</spa
     <div class="ck"><div class="box"></div><div><b>上下文映射</b>：light/dark、compact/wide、brand 三组轴各有一行"对应到 NSH 的什么"。</div></div>
     <div class="ck"><div class="box"></div><div><b>code.include</b>：空（或只指向纯 Web 的 React 预览项目，与 NSH 源码完全隔离）。</div></div>
     <div class="ck"><div class="box"></div><div><b>AGENTS.md</b>：映射表、禁止事项、验收命令写在同一份文件里（Elyx 的 agent 也读它，写一次两边生效）。</div></div>
-    <div class="ck"><div class="box"></div><div><b>闸门</b>：CI 里 <code>design:check</code> + <code>tokens:check</code> + <code>ui:check</code>，unknown class 警告视为失败。</div></div>
+    <div class="ck"><div class="box"></div><div><b>闸门</b>：CI 里 <code>elyx2nsh:check</code> + <code>tokens:check</code> + <code>ui:check</code>，unknown class 警告视为失败。</div></div>
     <div class="ck"><div class="box"></div><div><b>基准图</b>：每屏一张 <code>elyx render</code> PNG，与 NSH 运行截图同目录，PR 里成对出现。</div></div>
   </div>
 </section>

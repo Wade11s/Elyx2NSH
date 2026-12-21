@@ -1,7 +1,7 @@
 # DESIGN.md — the rules an agent must follow in this repo
 
 The generated token tables live in [`design/generated/DESIGN.generated.md`](design/generated/DESIGN.generated.md).
-Do not edit that file; edit `design/tokens/*.elyx` and run `npm run design:sync`.
+Do not edit that file; edit `design/tokens/*.elyx` and run `npm run elyx2nsh:sync`.
 
 ## Truth owners
 
@@ -70,16 +70,16 @@ Any text layer outside these is a `check` failure. No ad-hoc sizes, no tracking.
    `glassEffect`); a few need a shader (`.motion-blur`, `.zoom-blur`, progressive blur); and only
    `svg-filter`, URL masks, polygon clips and custom keyframes have no channel at all. `check` rejects
    the markers it cannot serve (`.motion-blur`, `.zoom-blur`, `filter.start`).
-9. **Generated files are read-only.** If `npm run design:check` reports drift, run `design:sync`;
+9. **Generated files are read-only.** If `npm run elyx2nsh:check` reports drift, run `elyx2nsh:sync`;
    do not edit `nsh.json`'s `theme`, `theme.generated.ts`, `theme_generated.rs`, `tokens.css` or `registry.json`.
 
 ## Before you call a screen done
 
 ```bash
-npm run design:sync
-npm run design:check
+npm run elyx2nsh:sync
+npm run elyx2nsh:check
 (cd app && nsh check && nsh test)
-node scripts/design.mjs baseline --verify
+node scripts/elyx2nsh.mjs baseline --verify
 ```
 
 Then look at the running app in light and dark. Every state the design shows must exist in code:

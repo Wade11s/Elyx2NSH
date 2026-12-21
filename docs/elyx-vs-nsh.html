@@ -254,9 +254,9 @@
     </table>
   </div>
   <div class="note green">
-    <b>这张表就是“中间件”的全部产出。</b>左三列由 <code>design.mjs sync</code> 生成，右两列由
+    <b>这张表就是“中间件”的全部产出。</b>左三列由 <code>elyx2nsh.mjs sync</code> 生成，右两列由
     <code>app/App.test.tsx</code> 在真实窗口里读 <code>viewStyle</code> / <code>spanStyle</code> 得到。
-    任何一列断开，<code>npm run design:check</code> 或 <code>nsh test</code> 就会失败。
+    任何一列断开，<code>npm run elyx2nsh:check</code> 或 <code>nsh test</code> 就会失败。
   </div>
 </section>
 
@@ -274,10 +274,10 @@
     <div class="fstep"><div class="n">PIXEL</div><div class="t">#5046C8</div><div class="d">macOS 真实绘制，测试读回 <code>#5046c8ff</code></div></div>
   </div>
 <pre><span class="c"># 一条命令重算这一段</span>
-node scripts/design.mjs sync
+node scripts/elyx2nsh.mjs sync
 <span class="c"># 每一步都可以单独问</span>
-node scripts/design.mjs explain primary
-node scripts/design.mjs who-uses primary</pre>
+node scripts/elyx2nsh.mjs explain primary
+node scripts/elyx2nsh.mjs who-uses primary</pre>
 </section>
 
 <section>
@@ -338,8 +338,8 @@ bash scripts/verify.sh         <span class="c"># 全部闸门</span></pre>
     <li>NSH 侧：<code>nsh test tools/capture.test.tsx --target macos</code>，<code>app.screenshot()</code></li>
     <li>断言：<code>app/App.test.tsx</code>（headless 与 macOS 各跑一遍）· <code>app-rs</code> 的 <code>cargo test</code> 对着 IR 校验</li>
   </ul>
-  <a class="back" href="elyx-nsh-middleware.html">← 中间件应该长什么样</a>
-  <a class="back" href="design-elyx-nsh-contract.html">← Elyx × NSH 契约</a>
+  <a class="back" href="elyx2nsh-middleware.html">← 中间件应该长什么样</a>
+  <a class="back" href="design-elyx2nsh-contract.html">← Elyx × NSH 契约</a>
   <a class="back" href="adapter-test-report.md">← 适配测试报告</a>
 </footer>
 

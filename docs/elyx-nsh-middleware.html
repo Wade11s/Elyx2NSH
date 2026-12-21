@@ -141,12 +141,12 @@
 
   <div class="verdict">
     <div class="h">推荐形态</div>
-    <p><b>一个零依赖的单文件 CLI</b>（<code>scripts/design.mjs</code>），从 <code>elyx</code> 的 JSON 输出生成<b>一份中立的 IR</b>，
+    <p><b>一个零依赖的单文件 CLI</b>（<code>scripts/elyx2nsh.mjs</code>），从 <code>elyx</code> 的 JSON 输出生成<b>一份中立的 IR</b>，
         再发射到各端；配一份<b>策略文件</b> <code>design/contract.json</code>（角色名、scale、效果白名单、组件名册），
         以及 <code>--check</code> 模式在 CI 里做漂移与合规检查。</p>
     <div class="formula">
       <span class="chip">contract.json</span><span class="plus">+</span>
-      <span class="chip">design.mjs sync/check</span><span class="plus">+</span>
+      <span class="chip">elyx2nsh.mjs sync/check</span><span class="plus">+</span>
       <span class="chip">generated artifacts (committed)</span>
     </div>
     <p style="margin-top:14px;font-size:14.5px;color:var(--ink-3)">
@@ -183,7 +183,7 @@
     </div>
     <div class="frow" data-t="nsh">
       <div class="lbl">生成器<small>纯函数</small></div>
-      <div class="b"><code>scripts/design.mjs</code>：<code>sync</code> 写产物、<code>check</code> 只校验不写。零依赖、无网络、无时间戳、输出稳定排序。<b>约 300–500 行，一个文件。</b></div>
+      <div class="b"><code>scripts/elyx2nsh.mjs</code>：<code>sync</code> 写产物、<code>check</code> 只校验不写。零依赖、无网络、无时间戳、输出稳定排序。<b>约 300–500 行，一个文件。</b></div>
     </div>
     <div class="frow" data-t="nsh">
       <div class="lbl">IR<small>唯一规范产物</small></div>
@@ -209,7 +209,7 @@
 │   │   ├── theme.json           <span class="c"># IR（提交）</span>
 │   │   └── manifest.json        <span class="c"># 源哈希 + 版本，用于 check</span>
 │   └── baselines/*.png          <span class="c"># 可选：视觉基准</span>
-├── scripts/design.mjs           <span class="c"># 中间件本体</span>
+├── scripts/elyx2nsh.mjs           <span class="c"># 中间件本体</span>
 ├── nsh.json                     <span class="c"># theme 段为生成区</span>
 └── src/theme.generated.ts       <span class="c"># 生成物（TSX / Rust 各一份）</span></pre>
 
@@ -394,7 +394,7 @@ design render Home           <span class="c"># 包一层 elyx render → .design
   <a class="back" href="cape-elyx-doop.html">← 总览</a>
   <a class="back" href="design-to-code-framework-fit.html">← Web 框架适配</a>
   <a class="back" href="design-to-gpui-nsh.html">← GPUI / NSH 适配</a>
-  <a class="back" href="design-elyx-nsh-contract.html">← Elyx × NSH 契约</a>
+  <a class="back" href="design-elyx2nsh-contract.html">← Elyx × NSH 契约</a>
   <a class="back" href="nsh-without-react.html">← NSH 没有 React 的代价</a>
 </footer>
 

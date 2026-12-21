@@ -1,7 +1,7 @@
-# Elyx × NSH design contract
+# Elyx2NSH
 
 A working implementation of the middleware described in
-[`docs/elyx-nsh-middleware.html`](docs/elyx-nsh-middleware.html): one deterministic,
+[`docs/elyx2nsh-middleware.html`](docs/elyx2nsh-middleware.html): one deterministic,
 dependency-free CLI that turns Elyx tokens into an NSH theme, a typed TS module, Rust
 constants, a CSS preview, a design doc and a component registry — plus the checks that keep
 them from drifting.
@@ -23,8 +23,8 @@ design/tokens/*.elyx ──elyx tokens──> design/generated/theme.json (IR)
 ## The one command you run
 
 ```bash
-npm run design:sync     # regenerate everything (idempotent, byte-stable)
-npm run design:check    # CI: drift + policy + reference integrity
+npm run elyx2nsh:sync     # regenerate everything (idempotent, byte-stable)
+npm run elyx2nsh:check    # CI: drift + policy + reference integrity
 npm run verify          # the full loop, including both NSH apps and the baselines
 bash scripts/capture.sh # Elyx renders + NSH screenshots, for the comparison page
 node scripts/comparison.mjs  # rebuild docs/elyx-vs-nsh.html from those captures
@@ -48,7 +48,7 @@ Exit codes: `0` ok · `1` drift · `2` policy violation · `3` environment (miss
 | `design/screens/Home.elyx` | The visual reference, used for baselines |
 | `design/generated/*` | Generated, committed, never hand-edited: IR, CSS, `typography.json`, `effects.json`, `layout.json`, `instances.json`, `assets.json`, `flows.json`, `registry.json`, `DESIGN.generated.md` |
 | `design/baselines/*` | Rendered PNGs + their hashes |
-| `scripts/design.mjs` | The middleware. It never parses `.elyx`; it shells out to `elyx` and consumes JSON |
+| `scripts/elyx2nsh.mjs` | The middleware. It never parses `.elyx`; it shells out to `elyx` and consumes JSON |
 | `app/` | NSH TSX app; `App.test.tsx` asserts the running colors equal the Elyx tokens |
 | `app-rs/` | NSH Rust app; `tokens::generated_tokens_match_the_ir` asserts the constants equal the IR |
 | `tests/` | 21 node tests: idempotency, drift, every policy, every exit code, baselines |
@@ -82,8 +82,8 @@ Exit codes: `0` ok · `1` drift · `2` policy violation · `3` environment (miss
 ## The checks that matter most
 
 ```bash
-node scripts/design.mjs explain card
-node scripts/design.mjs who-uses muted-foreground
+node scripts/elyx2nsh.mjs explain card
+node scripts/elyx2nsh.mjs who-uses muted-foreground
 ```
 
 `explain` answers "where does this value come from and what does it become"; `who-uses`
@@ -92,7 +92,7 @@ maintainable rather than magic.
 
 ## Adding things
 
-1. **A token**: add it to `design/tokens/*.elyx`, map it in `contract.json` → `design:sync`.
+1. **A token**: add it to `design/tokens/*.elyx`, map it in `contract.json` → `elyx2nsh:sync`.
 2. **A role**: only if no shadcn role already means it; never name it after a palette color
    (`blue`, `zinc`). `check` rejects those.
 3. **A component**: add `design/components/X.elyx`, register it with its variants and its
@@ -110,20 +110,20 @@ maintainable rather than magic.
 
 ## Install it into another project
 
-The same repository is the package: `elyx-nsh` (a CLI) plus a skill.
+The same repository is the package: `elyx2nsh` (a CLI) plus a skill.
 
 ```bash
-npm i -D elyx-nsh                      # or: npm i -D ../elyx-nsh-0.1.0.tgz
-npx elyx-nsh init --app app --skills .claude/skills --scripts
-npx elyx-nsh sync                      # generate the theme and the artifacts
-npx elyx-nsh check                     # 0 ok, 1 drift, 2 policy, 3 environment
+npm i -D elyx2nsh                      # or: npm i -D ../elyx2nsh-0.1.0.tgz
+npx elyx2nsh init --app app --skills .claude/skills --scripts
+npx elyx2nsh sync                      # generate the theme and the artifacts
+npx elyx2nsh check                     # 0 ok, 1 drift, 2 policy, 3 environment
 ```
 
 `init` writes `design/` (tokens, components, screens, `contract.json`), rewrites the contract's
 outputs to the app you have, copies the starter components the screens instance, installs the
 skill, and adds the `design:*` scripts. Without `--app` it installs the design half only.
 
-Then the agent side: the skill is `skills/elyx-nsh/SKILL.md`. Install it wherever your agent reads
+Then the agent side: the skill is `skills/elyx2nsh/SKILL.md`. Install it wherever your agent reads
 skills (`init --skills <dir>`), or publish the package and let agents install it as usual.
 
 ## Requirements

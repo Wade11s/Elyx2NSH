@@ -101,8 +101,8 @@ constants, so the Rust side cannot drift from the IR without failing:
 ## 6. Reproduce
 
 ```bash
-npm run design:doctor   # elyx, nsh, node, counts
-npm run design:check    # drift + policy + references + elyx diagnostics
+npm run elyx2nsh:doctor   # elyx, nsh, node, counts
+npm run elyx2nsh:check    # drift + policy + references + elyx diagnostics
 npm test                # 21 middleware tests
 bash scripts/verify.sh  # all of the above + nsh check/build/test (headless and macOS) + cargo test + baselines
 ```

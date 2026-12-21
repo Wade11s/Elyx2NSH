@@ -1,19 +1,19 @@
 ---
-name: elyx-nsh
+name: elyx2nsh
 description: Keep an Elyx design and an NSH app in sync. Use when a repository has design/contract.json and design/tokens/*.elyx, when asked to change a colour, radius, spacing, font, text style, shadow or effect, when implementing an Elyx screen in NSH, or when a design and the running app disagree.
 ---
 
-# Elyx ↔ NSH design contract
+# Elyx2NSH — Elyx ↔ NSH design contract
 
-This repository keeps its design source in `design/` and generates the NSH theme from it.
+Elyx2NSH keeps the design source in `design/` and generates the NSH theme from it.
 `design/contract.json` is the policy: token roles, type ramp, layout rules, effect tiers,
 component registry. Read `design/generated/DESIGN.generated.md` before changing anything.
 
 ## The loop
 
 ```bash
-npx elyx-nsh sync    # after any change under design/
-npx elyx-nsh check   # before you say a task is done; exits 1 drift, 2 policy, 3 environment
+npx elyx2nsh sync    # after any change under design/
+npx elyx2nsh check   # before you say a task is done; exits 1 drift, 2 policy, 3 environment
 ```
 
 Never edit a generated file: `design/generated/*`, `app/src/theme.generated.ts`,
@@ -27,7 +27,7 @@ Never edit a generated file: `design/generated/*`, `app/src/theme.generated.ts`,
 | A new colour, radius, spacing step, font or text style | edit `design/tokens/*.elyx` **and** map it in `contract.json` | `sync`, then `check` |
 | A new component or variant | add `design/components/X.elyx`, register it in `contract.components` with its implementation | `sync`, then export `X` from that implementation |
 | To implement a screen | read `design/screens/<Screen>.elyx`, `typography.json`, `effects.json`, `layout.json` | write NSH code with the generated classes and `style` snippets |
-| To restyle existing code | `npx elyx-nsh explain <role>` and `who-uses <role>` first | change the design source, not a hex value |
+| To restyle existing code | `npx elyx2nsh explain <role>` and `who-uses <role>` first | change the design source, not a hex value |
 
 ## Rules the checks enforce
 
@@ -48,9 +48,9 @@ Never edit a generated file: `design/generated/*`, `app/src/theme.generated.ts`,
 ## Finishing
 
 ```bash
-npx elyx-nsh check
+npx elyx2nsh check
 (cd app && nsh check && nsh test)
-npx elyx-nsh baseline --verify
+npx elyx2nsh baseline --verify
 ```
 
 Then look at the running app in light and dark: every state the design shows must exist in code.

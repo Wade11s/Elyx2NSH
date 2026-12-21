@@ -124,7 +124,7 @@
   <div class="grid2">
     <div class="box">
       <h4>主题层（推荐）</h4>
-<pre>// nsh.json — 由 design.mjs 生成
+<pre>// nsh.json — 由 elyx2nsh.mjs 生成
 "theme": { "cssVars": { "theme": {
   "font-sans": "Inter",
   "font-mono": "Menlo"
@@ -407,12 +407,12 @@ export fonts = tokens { sans: "Inter", mono: "Menlo" }
   <ul>
     <li><b>字体</b> · <code>ViewStyle.fontFamily</code>、<code>registerFont()</code>、<code>*.woff2</code> 模块声明（导入即注册，值为族名）、<code>nsh.json</code> <code>cssVars.theme["font-*"]</code>；实测来自 <code>/tmp/font-app</code>（Inter 子集 28KB/字重）与 <code>spanStyle()</code> 宽度读数。</li>
     <li><b>效果</b> · <code>nsh 0.10.1</code> <code>types.d.ts</code> 的 <code>ViewStyle</code>（filter / backdropFilter / maskImage / clipPath / mixBlendMode / glassEffect / animationName / transform 含 rotateX/Y + perspective）；截图来自 <code>/tmp/fx-app</code>；Elyx 侧来自 <code>elyx man filter</code>。</li>
-    <li><b>覆盖度</b> · <code>elyx man --list</code> 412 条路径；<code>elyx man</code> 的能力目录（language / elements / styles / concepts）；本仓库 <code>design/contract.json</code> 与 <code>design.mjs</code> 的实际检查项。</li>
+    <li><b>覆盖度</b> · <code>elyx man --list</code> 412 条路径；<code>elyx man</code> 的能力目录（language / elements / styles / concepts）；本仓库 <code>design/contract.json</code> 与 <code>elyx2nsh.mjs</code> 的实际检查项。</li>
   </ul>
   <p style="margin:0 0 6px">上一版把 filter / mix-blend / clip-path / mask / 3D 判为不可得，是错的；本页与 contract、<code>nsh-without-react.html</code>、对比页已同步修正。</p>
   <a class="back" href="elyx-vs-nsh.html">← 效果对比页</a>
   <a class="back" href="nsh-without-react.html">← NSH 没有 React 的代价（已勘误）</a>
-  <a class="back" href="elyx-nsh-middleware.html">← 中间件形状</a>
+  <a class="back" href="elyx2nsh-middleware.html">← 中间件形状</a>
 </footer>
 
 </div>
