@@ -1,9 +1,9 @@
 {
-  "name": "elyx-nsh-design-contract",
-  "version": "1.0.0",
+  "name": "elyx-nsh",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Elyx design tokens -> NSH theme: a compile-time contract generator, with an NSH app on both sides of it.",
+  "description": "Elyx design tokens -> NSH theme: a compile-time contract generator, its checks, and the agent skill that runs it.",
   "scripts": {
     "design:sync": "node scripts/design.mjs sync",
     "design:check": "node scripts/design.mjs check",
@@ -12,5 +12,29 @@
     "design:verify-baselines": "node scripts/design.mjs baseline --verify",
     "test": "node --test tests/",
     "verify": "bash scripts/verify.sh"
-  }
+  },
+  "bin": {
+    "elyx-nsh": "scripts/design.mjs"
+  },
+  "files": [
+    "scripts/design.mjs",
+    "scripts/analyze.mjs",
+    "skills/",
+    "design/tokens/",
+    "design/components/",
+    "design/screens/",
+    "design/contract.json",
+    "design/elyx.json",
+    "design/AGENTS.md",
+    "README.md",
+    "app/src/ui/",
+    "app/src/Styles.tsx"
+  ],
+  "keywords": [
+    "elyx",
+    "nsh",
+    "design-tokens",
+    "design-system",
+    "agent"
+  ]
 }

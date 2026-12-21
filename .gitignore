@@ -10,3 +10,6 @@ app-rs/.nsh/
 
 # cargo
 target/
+
+# packaging
+*.tgz

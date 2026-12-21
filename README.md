@@ -108,6 +108,24 @@ maintainable rather than magic.
 - No screenshot diffing between Elyx and NSH: the renderers are different. Parity is checked
   on **values** (`app.viewStyle`, `theme()`), which is stronger and stable.
 
+## Install it into another project
+
+The same repository is the package: `elyx-nsh` (a CLI) plus a skill.
+
+```bash
+npm i -D elyx-nsh                      # or: npm i -D ../elyx-nsh-0.1.0.tgz
+npx elyx-nsh init --app app --skills .claude/skills --scripts
+npx elyx-nsh sync                      # generate the theme and the artifacts
+npx elyx-nsh check                     # 0 ok, 1 drift, 2 policy, 3 environment
+```
+
+`init` writes `design/` (tokens, components, screens, `contract.json`), rewrites the contract's
+outputs to the app you have, copies the starter components the screens instance, installs the
+skill, and adds the `design:*` scripts. Without `--app` it installs the design half only.
+
+Then the agent side: the skill is `skills/elyx-nsh/SKILL.md`. Install it wherever your agent reads
+skills (`init --skills <dir>`), or publish the package and let agents install it as usual.
+
 ## Requirements
 
 `elyx` 1.x, `nsh` 0.10+, Node 20+, a Rust toolchain for `app-rs`.
