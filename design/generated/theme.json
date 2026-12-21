@@ -11,9 +11,10 @@
       "tokens/colors.elyx",
       "tokens/radius.elyx",
       "tokens/space.elyx",
-      "tokens/font.elyx"
+      "tokens/font.elyx",
+      "tokens/type.elyx"
     ],
-    "hash": "710d9fdf3419dc12a3ad266fb771a439ee45c8442af2d89637471a250e58382a"
+    "hash": "5f4b8a629d16ad8c0dd0c2c671f97566502ae9802a23822dbbb8e2343e5cd1c5"
   },
   "colors": {
     "background": {
@@ -87,6 +88,10 @@
     "ring": {
       "light": "#5046C8",
       "dark": "#5046C8"
+    },
+    "shadow": {
+      "light": "rgb(0 0 0 / 12%)",
+      "dark": "rgb(0 0 0 / 12%)"
     }
   },
   "radius": {
@@ -107,6 +112,38 @@
   "fonts": {
     "font-sans": "Inter",
     "font-mono": "Menlo"
+  },
+  "type": {
+    "display": {
+      "size": 28,
+      "weight": 600,
+      "lineHeight": 1.2,
+      "className": "text-[28px] font-semibold leading-[1.2]"
+    },
+    "title": {
+      "size": 16,
+      "weight": 600,
+      "lineHeight": 1.4,
+      "className": "text-[16px] font-semibold leading-[1.4]"
+    },
+    "body": {
+      "size": 14,
+      "weight": 400,
+      "lineHeight": 1.5,
+      "className": "text-[14px] font-normal leading-[1.5]"
+    },
+    "label": {
+      "size": 14,
+      "weight": 600,
+      "lineHeight": 1.5,
+      "className": "text-[14px] font-semibold leading-[1.5]"
+    },
+    "caption": {
+      "size": 14,
+      "weight": 400,
+      "lineHeight": 1.5,
+      "className": "text-[14px] font-normal leading-[1.5]"
+    }
   },
   "effects": {
     "allowed": [
@@ -143,7 +180,30 @@
       ".zoom-blur",
       "filter.start"
     ],
-    "note": "Elyx and NSH share most of their effect vocabulary. What NSH cannot do as a style, it does as a shader or a composition; what neither can do is a boolean layer (bake it to SVG)."
+    "note": "Elyx and NSH share most of their effect vocabulary. What NSH cannot do as a style, it does as a shader or a composition; what neither can do is a boolean layer (bake it to SVG).",
+    "fills": [
+      "solid",
+      "gradient",
+      "image"
+    ],
+    "filters": [
+      "gaussian-blur",
+      "background-blur",
+      "color-controls",
+      "glass"
+    ],
+    "shaderFilters": [
+      "motion-blur",
+      "zoom-blur"
+    ],
+    "shadows": {
+      "card": {
+        "offsetY": 6,
+        "blur": 18,
+        "spread": 0,
+        "color": "shadow"
+      }
+    }
   },
   "components": [
     {

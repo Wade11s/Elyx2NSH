@@ -22,6 +22,7 @@ export const theme = {
     "ring": { light: "#5046C8", dark: "#5046C8" },
     "secondary": { light: "#F0ECE5", dark: "#232327" },
     "secondary-foreground": { light: "#161513", dark: "#EDEAE4" },
+    "shadow": { light: "rgb(0 0 0 / 12%)", dark: "rgb(0 0 0 / 12%)" },
   },
   radius: {
     "base": 14,
@@ -41,6 +42,13 @@ export const theme = {
   fonts: {
     "font-sans": "Inter",
     "font-mono": "Menlo",
+  },
+  type: {
+    "display": { size: 28, weight: 600, lineHeight: 1.2, className: "text-[28px] font-semibold leading-[1.2]" },
+    "title": { size: 16, weight: 600, lineHeight: 1.4, className: "text-[16px] font-semibold leading-[1.4]" },
+    "body": { size: 14, weight: 400, lineHeight: 1.5, className: "text-[14px] font-normal leading-[1.5]" },
+    "label": { size: 14, weight: 600, lineHeight: 1.5, className: "text-[14px] font-semibold leading-[1.5]" },
+    "caption": { size: 14, weight: 400, lineHeight: 1.5, className: "text-[14px] font-normal leading-[1.5]" },
   },
 } as const;
 

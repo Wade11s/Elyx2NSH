@@ -28,6 +28,7 @@ Read this before designing a screen or implementing one.
 | `ring` | `#5046C8` | `#5046C8` |
 | `secondary` | `#F0ECE5` | `#232327` |
 | `secondary-foreground` | `#161513` | `#EDEAE4` |
+| `shadow` | `rgb(0 0 0 / 12%)` | `rgb(0 0 0 / 12%)` |
 
 ## Radius
 
@@ -50,6 +51,62 @@ Read this before designing a screen or implementing one.
 
 - `font-sans`: Inter
 - `font-mono`: Menlo
+
+## Type ramp
+
+- **display** — 28px / 600 / 1.2 → `text-[28px] font-semibold leading-[1.2]` (1 layer)
+- **title** — 16px / 600 / 1.4 → `text-[16px] font-semibold leading-[1.4]` (2 layers)
+- **body** — 14px / 400 / 1.5 → `text-[14px] font-normal leading-[1.5]` (3 layers)
+- **label** — 14px / 600 / 1.5 → `text-[14px] font-semibold leading-[1.5]` (6 layers)
+- **caption** — 14px / 400 / 1.5 → `text-[14px] font-normal leading-[1.5]` (3 layers)
+
+A text layer must match one of these; `check` fails on any other size, weight or line height.
+
+## Layout
+
+- Managed layout is required for a frame with two or more children: a stack or a grid.
+- Gaps and padding must be spacing steps: 0, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96.
+- Raw sizes must be in `layout.sizes`: 40, 80, 390, 844.
+- Grids carry at most 4 columns.
+
+- `screens/Home.elyx` — 390×844, 6 stack(s), 0 grid(s), 0 freeform violation(s), gaps 8/16
+- `screens/Styles.elyx` — 390×844, 2 stack(s), 1 grid(s), 0 freeform violation(s), gaps 8
+
+## Effects in the design
+
+- `screens/Home.elyx`
+  - `home` → `{"backgroundColor":"#FFFFFF"}`
+  - `heading` → `{"color":"#161513"}`
+  - `subheading` → `{"color":"#7C776D"}`
+  - `tokenCard` → `{"backgroundColor":"#FBF9F5","borderRadius":20,"borderWidth":1,"borderColor":"#E7E2D9"}`
+  - `title` → `{"color":"#161513"}`
+  - `body` → `{"color":"#7C776D"}`
+  - `primaryAction` → `{"backgroundColor":"#5046C8","borderRadius":14}`
+  - `label` → `{"color":"#FFFFFF"}`
+  - `secondaryAction` → `{"backgroundColor":"#F0ECE5","borderRadius":14}`
+  - `label` → `{"color":"#161513"}`
+  - `ghostAction` → `{"backgroundColor":"rgb(0 0 0 / 0%)","borderRadius":14}`
+  - `label` → `{"color":"#161513"}`
+  - `dangerAction` → `{"backgroundColor":"#DC3A2D","borderRadius":14}`
+  - `label` → `{"color":"#FFFFFF"}`
+- `screens/Styles.elyx`
+  - `styles` → `{"backgroundColor":"#FFFFFF"}`
+  - `typeCard` → `{"backgroundColor":"#FBF9F5","borderRadius":20,"borderWidth":1,"borderColor":"#E7E2D9"}`
+  - `typeTitle` → `{"color":"#161513"}`
+  - `typeBody` → `{"color":"#7C776D"}`
+  - `typeLabel` → `{"color":"#5046C8"}`
+  - `shadowCard` → `{"backgroundColor":"#FBF9F5","borderRadius":14,"boxShadow":"0px 6px 18px 0px rgb(0 0 0 / 12%)"}`
+  - `shadowLabel` → `{"color":"#161513"}`
+  - `gradientCard` → `{"backgroundImage":"linear-gradient(180deg, #5046C8 0%, #F0ECE5 100%)","borderRadius":14}`
+  - `blurCard` → `{"backgroundColor":"#F0ECE5","borderRadius":14,"filter":"blur(6px)"}`
+
+Shadow presets: `card` (y 6, blur 18, shadow).
+
+## Instances, assets and flows
+
+- Instances: 5 (each must be a registered component and a declared variant)
+- Assets: 0 referenced
+- Connections: 1 — `screens/Styles.elyx → screens/Home.elyx#home`
 
 ## Effects
 

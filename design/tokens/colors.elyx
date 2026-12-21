@@ -23,5 +23,6 @@ export colors = tokens {
   destructive: rgb(86.27%, 22.75%, 17.65%),
   border: rgb(90.59%, 88.63%, 85.1%),
   input: rgb(90.59%, 88.63%, 85.1%),
-  ring: rgb(31.37%, 27.45%, 78.43%)
+  ring: rgb(31.37%, 27.45%, 78.43%),
+  shadow: rgb(0%, 0%, 0%, 12%)
 }

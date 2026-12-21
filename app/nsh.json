@@ -30,7 +30,8 @@
         "destructive": "#DC3A2D",
         "border": "#E7E2D9",
         "input": "#E7E2D9",
-        "ring": "#5046C8"
+        "ring": "#5046C8",
+        "shadow": "rgb(0 0 0 / 12%)"
       },
       "dark": {
         "background": "#0B0B0C",
@@ -50,7 +51,8 @@
         "destructive": "#F26C64",
         "border": "#2C2C33",
         "input": "#2C2C33",
-        "ring": "#5046C8"
+        "ring": "#5046C8",
+        "shadow": "rgb(0 0 0 / 12%)"
       }
     }
   }

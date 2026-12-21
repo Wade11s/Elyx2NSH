@@ -16,7 +16,8 @@ export base = frame {
     contents: "Design tokens",
     fill: colors.colors.cardForeground,
     font-size: 16,
-    font-style: "SemiBold"
+    font-style: "SemiBold",
+    line-height: 1.4
   }
 
   body = text {

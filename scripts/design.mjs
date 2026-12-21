@@ -23,6 +23,18 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  buildContractTables,
+  checkAssets,
+  checkEffects,
+  checkFlows,
+  checkInstances,
+  checkLayout,
+  checkTypography,
+  nshStyle,
+  readFlows,
+  readScreen,
+} from "./analyze.mjs";
 
 const EXIT = { OK: 0, DRIFT: 1, POLICY: 2, ENV: 3 };
 const GENERATOR = { name: "design", version: "1.0.0" };
@@ -285,6 +297,22 @@ function buildIR(root, contract, tokens, elyxVersion) {
     fonts[role] = family;
   }
 
+  const type = {};
+  for (const [name, style] of Object.entries(contract.theme.type ?? {})) {
+    const size = resolveNumber(tokens.numbers, style.size, `type "${name}" size`);
+    const weight = resolveNumber(tokens.numbers, style.weight, `type "${name}" weight`);
+    const lineHeight = resolveNumber(tokens.numbers, style.lineHeight, `type "${name}" line height`);
+    if (![400, 500, 600, 700, 800, 900].includes(weight)) throw policy(`type "${name}" weight ${weight} is not a CSS weight`);
+    const sizeRounded = Math.round(size * 100) / 100;
+    const lineRounded = Math.round(lineHeight * 100) / 100;
+    type[name] = {
+      size: sizeRounded,
+      weight,
+      lineHeight: lineRounded,
+      className: `text-[${sizeRounded}px] ${weight >= 700 ? "font-bold" : weight >= 600 ? "font-semibold" : weight >= 500 ? "font-medium" : "font-normal"} leading-[${lineRounded}]`,
+    };
+  }
+
   const unmapped = [...tokens.colors.keys()].filter((name) => {
     const hex = new Set(Object.values(roles).map((p) => String(p).split(".").pop()));
     return !hex.has(name);
@@ -297,12 +325,13 @@ function buildIR(root, contract, tokens, elyxVersion) {
     source: {
       elyx: elyxVersion,
       tokens: contract.elyx.tokenFiles,
-      hash: sha256(canonical({ colors, radius, space, fonts })),
+      hash: sha256(canonical({ colors, radius, space, fonts, type })),
     },
     colors,
     radius,
     space,
     fonts,
+    type,
     effects: contract.effects,
     components: contract.components ?? [],
   };
@@ -332,6 +361,9 @@ function emitTS(ir) {
   const radius = Object.entries(ir.radius).map(([k, v]) => `    ${JSON.stringify(k)}: ${v},`).join("\n");
   const space = Object.entries(ir.space).map(([k, v]) => `    ${JSON.stringify(k)}: ${v},`).join("\n");
   const fonts = Object.entries(ir.fonts ?? {}).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join("\n");
+  const type = Object.entries(ir.type ?? {})
+    .map(([k, v]) => `    ${JSON.stringify(k)}: { size: ${v.size}, weight: ${v.weight}, lineHeight: ${v.lineHeight}, className: ${JSON.stringify(v.className)} },`)
+    .join("\n");
   return `${HEADER("//")}// Source: design/contract.json + design/tokens/*.elyx (elyx ${ir.source.elyx})
 import { token } from "nsh";
 
@@ -347,6 +379,9 @@ ${space}
   },
   fonts: {
 ${fonts}
+  },
+  type: {
+${type}
   },
 } as const;
 
@@ -379,6 +414,13 @@ function emitRust(ir) {
   const radius = Object.entries(ir.radius).map(([k, v]) => `pub const RADIUS_${SCREAMING(k)}: f32 = ${v.toFixed(1)};`).join("\n");
   const space = Object.entries(ir.space).map(([k, v]) => `pub const SPACE_${SCREAMING(k)}: f32 = ${v.toFixed(1)};`).join("\n");
   const fonts = Object.entries(ir.fonts ?? {}).map(([k, v]) => `pub const ${SCREAMING(k)}: &str = ${JSON.stringify(v)};`).join("\n");
+  const type = Object.entries(ir.type ?? {})
+    .flatMap(([k, v]) => [
+      `pub const TEXT_${SCREAMING(k)}_PX: f32 = ${v.size.toFixed(1)};`,
+      `pub const TEXT_${SCREAMING(k)}_WEIGHT: u16 = ${v.weight};`,
+      `pub const TEXT_${SCREAMING(k)}_LINE_HEIGHT: f32 = ${v.lineHeight.toFixed(2)};`,
+    ])
+    .join("\n");
   return `${HEADER("//")}// Source: design/contract.json + design/tokens/*.elyx (elyx ${ir.source.elyx})
 // Colors are 0xRRGGBBAA.
 #![allow(dead_code)]
@@ -395,6 +437,9 @@ ${radius}
 ${space}
 ${fonts}
 
+// Type ramp: px size, CSS weight, line-height multiple.
+${type}
+
 /// The IR this file was generated from, if the app wants the raw values.
 pub const IR_JSON: &str = include_str!("../../design/generated/theme.json");
 `;
@@ -408,12 +453,16 @@ function emitCSS(ir) {
       .join("\n");
   const radius = Object.entries(ir.radius).map(([k, v]) => `  --radius${k === "base" ? "" : `-${k}`}: ${v}px;`).join("\n");
   const fonts = Object.entries(ir.fonts ?? {}).map(([k, v]) => `  --${k}: ${v};`).join("\n");
+  const type = Object.entries(ir.type ?? {})
+    .map(([k, v]) => `  --text-${k}-size: ${v.size}px; --text-${k}-line-height: ${v.lineHeight}; --text-${k}-weight: ${v.weight};`)
+    .join("\n");
   return `${HEADER("/*")}   Source: design/tokens/*.elyx (elyx ${ir.source.elyx}) */
 
 :root {
 ${block("light")}
 ${radius}
 ${fonts}
+${type}
 }
 
 .dark {
@@ -422,7 +471,7 @@ ${block("dark")}
 `;
 }
 
-function emitDesignDoc(ir, contract) {
+function emitDesignDoc(ir, contract, analysis) {
   const rows = Object.keys(ir.colors)
     .sort()
     .map((role) => `| \`${role}\` | \`${ir.colors[role].light}\` | \`${ir.colors[role].dark}\` |`)
@@ -455,6 +504,50 @@ ${space}
 ## Fonts
 
 ${fonts || "- (none)"}
+
+## Type ramp
+
+${Object.entries(ir.type ?? {})
+  .map(([name, style]) => {
+    const used = analysis?.artifacts.typography.usages.filter((use) => {
+      return use.size === style.size && use.weight === style.weight && use.lineHeight === style.lineHeight;
+    }).length ?? 0;
+    return `- **${name}** — ${style.size}px / ${style.weight} / ${style.lineHeight} → \`${style.className}\` (${used} layer${used === 1 ? "" : "s"})`;
+  })
+  .join("\n") || "- (none)"}
+
+A text layer must match one of these; \`check\` fails on any other size, weight or line height.
+
+## Layout
+
+- Managed layout is required for a frame with two or more children: a stack or a grid.
+- Gaps and padding must be spacing steps: ${(contract.scale?.spacing ?? []).join(", ")}.
+- Raw sizes must be in \`layout.sizes\`: ${(contract.layout?.sizes ?? []).join(", ")}.
+- Grids carry at most ${contract.layout?.maxGridColumns ?? 4} columns.
+
+${Object.entries(analysis?.artifacts.layout.screens ?? {})
+  .map(([file, info]) => `- \`${file}\` — ${info.root?.width ?? "?"}×${info.root?.height ?? "?"}, ${info.stacks} stack(s), ${info.grids} grid(s), ${info.freeform} freeform violation(s), gaps ${info.gaps.join("/") || "none"}`)
+  .join("\n") || "- (no screens)"}
+
+## Effects in the design
+
+${Object.entries(analysis?.artifacts.effects.screens ?? {})
+  .map(([file, layers]) => {
+    const rows = layers
+      .filter((layer) => Object.keys(layer.nsh).length > 0)
+      .map((layer) => `  - \`${layer.ref}\` → \`${JSON.stringify(layer.nsh)}\``)
+      .join("\n");
+    return `- \`${file}\`\n${rows || "  - (no effects)"}`;
+  })
+  .join("\n") || "- (no screens)"}
+
+Shadow presets: ${Object.entries(contract.effects?.shadows ?? {}).map(([name, p]) => `\`${name}\` (y ${p.offsetY}, blur ${p.blur}, ${p.color})`).join(", ") || "(none)"}.
+
+## Instances, assets and flows
+
+- Instances: ${analysis?.artifacts.instances.instances.length ?? 0} (each must be a registered component and a declared variant)
+- Assets: ${analysis?.artifacts.assets.assets.length ?? 0} referenced${analysis?.artifacts.assets.assets.length ? ` — ${analysis.artifacts.assets.assets.map((a) => `\`${a.path}\``).join(", ")}` : ""}
+- Connections: ${analysis?.artifacts.flows.flows.length ?? 0}${analysis?.artifacts.flows.flows.length ? ` — ${analysis.artifacts.flows.flows.map((f) => `\`${f.from} → ${f.file}#${f.symbol}\``).join(", ")}` : ""}
 
 ## Effects
 
@@ -532,6 +625,109 @@ function emitNshTheme(nshJson, ir, contract) {
 
 /* ------------------------------------------------------------------ plan */
 
+/** Resolve every screen once, check it, and build the artifacts agents read. */
+function analyzeProject(root, contract, ir) {
+  const projectDir = path.resolve(root, contract.elyx.project);
+  const tables = buildContractTables(contract);
+  const scale = { spacing: contract.scale.spacing };
+  const screens = [];
+  const errors = [];
+  const warnings = [];
+  const assetFiles = new Set();
+
+  for (const file of contract.elyx.screens ?? []) {
+    const tree = elyxJson(projectDir, ["tree", file, "--depth", "full"], `tree ${file}`);
+    const screen = readScreen(tree, file);
+    checkTypography(screen, tables, ir, errors);
+    checkLayout(screen, contract, scale, errors);
+    checkEffects(screen, tables, ir, colorCss, errors, warnings);
+    checkInstances(screen, contract, projectDir, errors, warnings);
+    for (const file of checkAssets(screen, projectDir, errors)) assetFiles.add(file);
+    screens.push(screen);
+  }
+
+  const projectFile = path.join(projectDir, "elyx.json");
+  if (fs.existsSync(projectFile)) {
+    const project = readJson(projectFile);
+    const deps = Object.keys(project.dependencies ?? {});
+    if (deps.length && !fs.existsSync(path.join(projectDir, "elyx.lock"))) {
+      warnings.push(`${contract.elyx.project}/elyx.json declares ${deps.length} dependency(ies) but there is no elyx.lock`);
+    }
+  }
+
+  const flows = checkFlows(readFlows(projectDir, contract), projectDir, errors);
+
+  const assets = [...assetFiles].sort().map((full) => {
+    const bytes = fs.readFileSync(full);
+    return { path: rel(projectDir, full), bytes: bytes.length, sha256: sha256(bytes) };
+  });
+
+  const artifacts = {
+    typography: {
+      schema: 1,
+      generatedBy: MARK,
+      styles: ir.type,
+      usages: screens.flatMap((screen) => screen.text.map((use) => ({ screen: screen.file, ...use }))),
+    },
+    effects: {
+      schema: 1,
+      generatedBy: MARK,
+      screens: Object.fromEntries(
+        screens.map((screen) => [
+          screen.file,
+          screen.effects.map((layer) => ({
+            ref: layer.ref,
+            nsh: nshStyle(layer, colorCss),
+            source: {
+              fills: layer.fills.map((fill) => fill.type),
+              shadows: layer.shadows.length,
+              filters: layer.filters.map((filter) => filter.type),
+              blendMode: layer.blendMode,
+              cornerRadius: layer.cornerRadius?.value ?? null,
+            },
+          })),
+        ]),
+      ),
+    },
+    layout: {
+      schema: 1,
+      generatedBy: MARK,
+      screens: Object.fromEntries(
+        screens.map((screen) => [
+          screen.file,
+          {
+            root: screen.sizes[0] ?? null,
+            frames: screen.layout.length,
+            stacks: screen.layout.filter((frame) => frame.type === "stack").length,
+            grids: screen.layout.filter((frame) => frame.type === "grid").length,
+            freeform: screen.layout.filter((frame) => frame.type === "free" && frame.children >= 2).length,
+            leaves: screen.layout.filter((frame) => frame.children === 0).length,
+            gaps: [...new Set(screen.layout.map((frame) => frame.gap).filter((gap) => gap != null))].sort((a, b) => a - b),
+            gridColumns: screen.layout.reduce((max, frame) => Math.max(max, frame.columns?.length ?? 0), 0),
+          },
+        ]),
+      ),
+    },
+    instances: {
+      schema: 1,
+      generatedBy: MARK,
+      instances: screens.flatMap((screen) =>
+        screen.instances.map((instance) => ({
+          screen: screen.file,
+          ref: instance.ref,
+          component: rel(projectDir, path.normalize(instance.file ?? "")),
+          symbol: instance.symbol,
+          variant: instance.variant,
+        })),
+      ),
+    },
+    assets: { schema: 1, generatedBy: MARK, assets },
+    flows: { schema: 1, generatedBy: MARK, flows },
+  };
+
+  return { screens, errors, warnings, artifacts };
+}
+
 function plan(root) {
   const contractPath = path.join(root, "design", "contract.json");
   const contract = readJson(contractPath, EXIT.POLICY);
@@ -549,9 +745,20 @@ function plan(root) {
   const files = [];
   const add = (key, content) => files.push({ key, path: rel(root, out(key)), content, full: out(key) });
 
+  const analysis = analyzeProject(root, contract, ir);
+  warnings.push(...analysis.warnings);
+
   add("ir", emitIR(ir));
   add("css", emitCSS(ir));
-  add("designDoc", emitDesignDoc(ir, contract));
+  add("designDoc", emitDesignDoc(ir, contract, analysis));
+  for (const [key, value] of Object.entries(analysis.artifacts)) {
+    files.push({
+      key,
+      path: rel(root, path.join(path.dirname(out("ir")), `${key}.json`)),
+      content: `${JSON.stringify(value, null, 2)}\n`,
+      full: path.join(path.dirname(out("ir")), `${key}.json`),
+    });
+  }
 
   const nshTargets = [].concat(contract.outputs.nshTheme ?? []).map((p) => path.resolve(root, p));
   nshTargets.forEach((nshJsonPath, index) => {
@@ -580,7 +787,7 @@ function plan(root) {
   const manifest = emitManifest(ir, files);
   files.push({ key: "manifest", path: rel(root, out("manifest")), content: manifest, full: out("manifest") });
 
-  return { root, contract, ir, warnings, unmapped, tokens, files, elyxVersion };
+  return { root, contract, ir, warnings, unmapped, tokens, files, elyxVersion, analysis };
 }
 
 /* ------------------------------------------------------------------ policy */
@@ -607,6 +814,7 @@ function policyChecks(planned) {
   const projectDir = path.resolve(root, contract.elyx.project);
 
   for (const problem of tokens.problems) errors.push(problem);
+  errors.push(...(planned.analysis?.errors ?? []));
 
   // The design source itself: parser, evaluation, import and lint findings.
   const diagnostics = elyxRaw(projectDir, ["diagnostics"]);
@@ -759,7 +967,8 @@ function cmdExplain(planned, role) {
   const isRadius = Object.hasOwn(contract.theme.radius, role);
   const isSpace = Object.hasOwn(contract.theme.space, role);
   const fontPath = contract.theme.font?.[role];
-  if (!tokenPath && !isRadius && !isSpace && !fontPath) throw policy(`unknown role "${role}"`);
+  const isStyle = Object.hasOwn(ir.type ?? {}, role);
+  if (!tokenPath && !isRadius && !isSpace && !fontPath && !isStyle) throw policy(`unknown role "${role}"`);
 
   const lines = [];
   if (tokenPath) {
@@ -776,6 +985,12 @@ function cmdExplain(planned, role) {
     lines.push(`source    ${contract.elyx.project}/${contract.theme.radius[role]}`);
     lines.push(`value     ${ir.radius[role]}px`);
     lines.push(`classes   rounded-(--radius${role === "base" ? "" : `-${role}`})`);
+  } else if (isStyle) {
+    const style = ir.type[role];
+    lines.push(`role      ${role} (text style)`);
+    lines.push(`source    tokens ${contract.theme.type[role].size}, ${contract.theme.type[role].weight}, ${contract.theme.type[role].lineHeight}`);
+    lines.push(`value     ${style.size}px / ${style.weight} / ${style.lineHeight}`);
+    lines.push(`classes   ${style.className}`);
   } else if (fontPath) {
     lines.push(`role      ${role}`);
     lines.push(`source    ${contract.elyx.project}/${tokens.stringSources.get(String(fontPath)) ?? "(unknown)"}#${fontPath}`);
@@ -879,6 +1094,8 @@ function cmdDoctor(planned) {
   console.log(`node       ${process.version}`);
   console.log(`contract   design/contract.json (version ${planned.contract.version})`);
   console.log(`roles      ${Object.keys(planned.ir.colors).length} color, ${Object.keys(planned.ir.radius).length} radius, ${Object.keys(planned.ir.space).length} space`);
+  console.log(`type       ${Object.keys(planned.ir.type ?? {}).length} text styles`);
+  console.log(`screens    ${(planned.contract.elyx.screens ?? []).length} analysed, ${planned.analysis?.artifacts.instances.instances.length ?? 0} instances, ${planned.analysis?.artifacts.flows.flows.length ?? 0} connections`);
   console.log(`components ${(planned.contract.components ?? []).length}`);
   console.log(`screens    ${(planned.contract.elyx.screens ?? []).length}`);
   if (!nshVersion) throw env("nsh is not on PATH");
@@ -919,6 +1136,7 @@ function main() {
 try {
   process.exitCode = main();
 } catch (error) {
+  if (process.env.DEBUG && error.stack) console.error(error.stack);
   if (error instanceof Failure) {
     console.error(`${error.code === EXIT.POLICY ? "policy" : error.code === EXIT.DRIFT ? "drift" : "environment"}: ${error.message}`);
     for (const detail of error.details) console.error(`  ${detail}`);

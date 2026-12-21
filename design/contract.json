@@ -6,10 +6,12 @@
       "tokens/colors.elyx",
       "tokens/radius.elyx",
       "tokens/space.elyx",
-      "tokens/font.elyx"
+      "tokens/font.elyx",
+      "tokens/type.elyx"
     ],
     "screens": [
-      "screens/Home.elyx"
+      "screens/Home.elyx",
+      "screens/Styles.elyx"
     ]
   },
   "theme": {
@@ -31,7 +33,8 @@
       "destructive": "colors.destructive",
       "border": "colors.border",
       "input": "colors.input",
-      "ring": "colors.ring"
+      "ring": "colors.ring",
+      "shadow": "colors.shadow"
     },
     "radius": {
       "base": "radius.base",
@@ -51,11 +54,39 @@
     "inheritDark": [
       "primary",
       "primary-foreground",
-      "ring"
+      "ring",
+      "shadow"
     ],
     "font": {
       "font-sans": "fonts.sans",
       "font-mono": "fonts.mono"
+    },
+    "type": {
+      "display": {
+        "size": "size.xxl",
+        "weight": "weight.semibold",
+        "lineHeight": "lineHeight.tight"
+      },
+      "title": {
+        "size": "size.base",
+        "weight": "weight.semibold",
+        "lineHeight": "lineHeight.snug"
+      },
+      "body": {
+        "size": "size.sm",
+        "weight": "weight.regular",
+        "lineHeight": "lineHeight.normal"
+      },
+      "label": {
+        "size": "size.sm",
+        "weight": "weight.semibold",
+        "lineHeight": "lineHeight.normal"
+      },
+      "caption": {
+        "size": "size.sm",
+        "weight": "weight.regular",
+        "lineHeight": "lineHeight.normal"
+      }
     }
   },
   "naming": {
@@ -183,7 +214,30 @@
       ".zoom-blur",
       "filter.start"
     ],
-    "note": "Elyx and NSH share most of their effect vocabulary. What NSH cannot do as a style, it does as a shader or a composition; what neither can do is a boolean layer (bake it to SVG)."
+    "note": "Elyx and NSH share most of their effect vocabulary. What NSH cannot do as a style, it does as a shader or a composition; what neither can do is a boolean layer (bake it to SVG).",
+    "fills": [
+      "solid",
+      "gradient",
+      "image"
+    ],
+    "filters": [
+      "gaussian-blur",
+      "background-blur",
+      "color-controls",
+      "glass"
+    ],
+    "shaderFilters": [
+      "motion-blur",
+      "zoom-blur"
+    ],
+    "shadows": {
+      "card": {
+        "offsetY": 6,
+        "blur": 18,
+        "spread": 0,
+        "color": "shadow"
+      }
+    }
   },
   "tailwindWords": [
     "xs",
@@ -312,5 +366,16 @@
     ],
     "ts": "app/src/theme.generated.ts",
     "rust": "app-rs/src/theme_generated.rs"
+  },
+  "layout": {
+    "requireManagedLayout": true,
+    "allowFreeformRefs": [],
+    "maxGridColumns": 4,
+    "sizes": [
+      40,
+      80,
+      390,
+      844
+    ]
   }
 }

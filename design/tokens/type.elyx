@@ -1,0 +1,22 @@
+// Typography by role. Sizes are px, line heights are multiples, weights are CSS numbers.
+export size = tokens {
+  xs: 12,
+  sm: 14,
+  base: 16,
+  xl: 20,
+  xxl: 28
+}
+
+export weight = tokens {
+  regular: 400,
+  medium: 500,
+  semibold: 600,
+  bold: 700
+}
+
+export lineHeight = tokens {
+  tight: 1.2,
+  snug: 1.4,
+  normal: 1.5,
+  relaxed: 1.7
+}

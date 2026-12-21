@@ -252,3 +252,133 @@ test("render writes a PNG of a screen", () => {
   const header = fs.readFileSync(file).subarray(0, 8);
   assert.deepEqual([...header], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 });
+
+/* ---------------------------------------------------------------- v5: typography, layout, effects, instances, assets, flows */
+
+test("the generated artifacts describe both screens", () => {
+  const typography = JSON.parse(read(ROOT, "design/generated/typography.json"));
+  const layout = JSON.parse(read(ROOT, "design/generated/layout.json"));
+  const effects = JSON.parse(read(ROOT, "design/generated/effects.json"));
+  const flows = JSON.parse(read(ROOT, "design/generated/flows.json"));
+  const instances = JSON.parse(read(ROOT, "design/generated/instances.json"));
+
+  assert.deepEqual(Object.keys(typography.styles).sort(), ["body", "caption", "display", "label", "title"]);
+  assert.ok(typography.usages.length >= 11, `${typography.usages.length} text usages`);
+  assert.equal(layout.screens["screens/Styles.elyx"].grids, 1);
+  assert.equal(layout.screens["screens/Styles.elyx"].freeform, 0);
+  assert.equal(flows.flows.length, 1);
+  assert.ok(instances.instances.length >= 5);
+  const shadow = effects.screens["screens/Styles.elyx"].find((layer) => layer.ref === "shadowCard");
+  assert.match(shadow.nsh.boxShadow, /6px 18px/);
+  const gradient = effects.screens["screens/Styles.elyx"].find((layer) => layer.ref === "gradientCard");
+  assert.match(gradient.nsh.backgroundImage, /^linear-gradient\(180deg/);
+  const blurred = effects.screens["screens/Styles.elyx"].find((layer) => layer.ref === "blurCard");
+  assert.equal(blurred.nsh.filter, "blur(6px)");
+});
+
+test("a text size that is not a declared style is a policy error", () => {
+  const dir = fixture((d) => {
+    const file = path.join(d, "design/screens/Styles.elyx");
+    write(d, "design/screens/Styles.elyx", read(d, "design/screens/Styles.elyx").replace("font-size: 16,\n      font-style: \"SemiBold\"", "font-size: 17,\n      font-style: \"SemiBold\""));
+    assert.ok(fs.existsSync(file));
+  });
+  const { code, out } = run(["check"], dir);
+  assert.equal(code, 2, out);
+  assert.match(out, /"Typography" .* uses 17px \/ 600 \/ 1.4, which is not a declared text style/);
+});
+
+test("a freeform frame with several children is a layout error", () => {
+  const dir = fixture((d) => {
+    write(
+      d,
+      "design/screens/Bad.elyx",
+      `import "tokens/colors.elyx" as colors
+
+export bad = frame {
+  width: 390px,
+  height: 200px,
+  fill: colors.colors.background,
+  children: [a, b],
+  a = frame {left: 0px, top: 0px, width: 80px, height: 80px, fill: colors.colors.card},
+  b = frame {left: 100px, top: 0px, width: 80px, height: 80px, fill: colors.colors.muted}
+}
+`,
+    );
+    editJson(d, "design/contract.json", (contract) => contract.elyx.screens.push("screens/Bad.elyx"));
+  });
+  const { code, out } = run(["check"], dir);
+  assert.equal(code, 2, out);
+  assert.match(out, /"bad" places 2 children freeform; use a stack or a grid/);
+});
+
+test("a gap between spacing steps is a layout error", () => {
+  const dir = fixture((d) => {
+    write(d, "design/screens/Styles.elyx", read(d, "design/screens/Styles.elyx").replace("column-gap: sp.space.s4", "column-gap: 13px"));
+  });
+  const { code, out } = run(["check"], dir);
+  assert.equal(code, 2, out);
+  assert.match(out, /column-gap is 13px, which is not a spacing step/);
+});
+
+test("a shadow outside the presets is an effect error", () => {
+  const dir = fixture((d) => {
+    write(d, "design/screens/Styles.elyx", read(d, "design/screens/Styles.elyx").replace("blur-radius: 18px", "blur-radius: 9px"));
+  });
+  const { code, out } = run(["check"], dir);
+  assert.equal(code, 2, out);
+  assert.match(out, /"shadowCard" has a shadow \(y 6, blur 9\), which is not a declared shadow preset/);
+});
+
+test("a filter that needs a shader is an effect error", () => {
+  const dir = fixture((d) => {
+    write(
+      d,
+      "design/screens/Styles.elyx",
+      read(d, "design/screens/Styles.elyx").replace(
+        "filter: {type: .gaussian-blur, radius: 6px}",
+        "filter: {type: .motion-blur, radius: 6px, angle: 0deg}",
+      ),
+    );
+  });
+  const { code, out } = run(["check"], dir);
+  assert.equal(code, 2, out);
+  assert.match(out, /uses filter motion-blur; that needs a shader, not a style/);
+});
+
+test("an instance of an unregistered variant is an instance error", () => {
+  const dir = fixture((d) => {
+    const button = read(d, "design/components/Button.elyx");
+    write(
+      d,
+      "design/components/Button.elyx",
+      button.replace("@variants(primary, secondary, ghost, danger)", "@variants(primary, secondary, ghost, danger, tertiary)").replace(
+        "danger = frame : base {",
+        `tertiary = frame : base {
+  left: 0px,
+  top: 480px,
+  fill: colors.colors.muted,
+
+  label {
+    contents: "Tertiary",
+    fill[0].color: colors.colors.foreground
+  }
+}
+
+danger = frame : base {`,
+      ),
+    );
+    write(d, "design/screens/Home.elyx", read(d, "design/screens/Home.elyx").replace("frame : button.primary", "frame : button.tertiary"));
+  });
+  const { code, out } = run(["check"], dir);
+  assert.equal(code, 2, out);
+  assert.match(out, /uses variant "tertiary" of Button, which the registry does not declare/);
+});
+
+test("a connection to a missing layer is a flow error", () => {
+  const dir = fixture((d) => {
+    write(d, "design/screens/Styles.elyx", read(d, "design/screens/Styles.elyx").replace("target: homeScreen.home", "target: homeScreen.nope"));
+  });
+  const { code, out } = run(["check"], dir);
+  assert.equal(code, 2, out);
+  assert.match(out, /targets screens\/Home.elyx#nope, which is not declared there/);
+});

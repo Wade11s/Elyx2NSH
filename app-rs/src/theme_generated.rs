@@ -22,6 +22,7 @@ pub mod light {
     pub const RING: u32 = 0x5046C8FF;
     pub const SECONDARY: u32 = 0xF0ECE5FF;
     pub const SECONDARY_FOREGROUND: u32 = 0x161513FF;
+    pub const SHADOW: u32 = 0x0000001F;
 }
 
 pub mod dark {
@@ -43,6 +44,7 @@ pub mod dark {
     pub const RING: u32 = 0x5046C8FF;
     pub const SECONDARY: u32 = 0x232327FF;
     pub const SECONDARY_FOREGROUND: u32 = 0xEDEAE4FF;
+    pub const SHADOW: u32 = 0x0000001F;
 }
 
 pub const RADIUS_BASE: f32 = 14.0;
@@ -58,6 +60,23 @@ pub const SPACE_8: f32 = 32.0;
 pub const SPACE_12: f32 = 48.0;
 pub const FONT_SANS: &str = "Inter";
 pub const FONT_MONO: &str = "Menlo";
+
+// Type ramp: px size, CSS weight, line-height multiple.
+pub const TEXT_DISPLAY_PX: f32 = 28.0;
+pub const TEXT_DISPLAY_WEIGHT: u16 = 600;
+pub const TEXT_DISPLAY_LINE_HEIGHT: f32 = 1.20;
+pub const TEXT_TITLE_PX: f32 = 16.0;
+pub const TEXT_TITLE_WEIGHT: u16 = 600;
+pub const TEXT_TITLE_LINE_HEIGHT: f32 = 1.40;
+pub const TEXT_BODY_PX: f32 = 14.0;
+pub const TEXT_BODY_WEIGHT: u16 = 400;
+pub const TEXT_BODY_LINE_HEIGHT: f32 = 1.50;
+pub const TEXT_LABEL_PX: f32 = 14.0;
+pub const TEXT_LABEL_WEIGHT: u16 = 600;
+pub const TEXT_LABEL_LINE_HEIGHT: f32 = 1.50;
+pub const TEXT_CAPTION_PX: f32 = 14.0;
+pub const TEXT_CAPTION_WEIGHT: u16 = 400;
+pub const TEXT_CAPTION_LINE_HEIGHT: f32 = 1.50;
 
 /// The IR this file was generated from, if the app wants the raw values.
 pub const IR_JSON: &str = include_str!("../../design/generated/theme.json");

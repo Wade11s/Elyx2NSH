@@ -21,7 +21,8 @@ export base = frame {
     contents: "Continue",
     fill: colors.colors.secondaryForeground,
     font-size: 14,
-    font-style: "SemiBold"
+    font-style: "SemiBold",
+    line-height: 1.5
   }
 }
 

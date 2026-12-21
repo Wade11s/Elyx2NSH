@@ -46,7 +46,7 @@ Exit codes: `0` ok · `1` drift · `2` policy violation · `3` environment (miss
 | `design/tokens/radius.elyx`, `space.elyx` | Radius and Tailwind-step spacing |
 | `design/components/*.elyx` | Components with a closed variant set |
 | `design/screens/Home.elyx` | The visual reference, used for baselines |
-| `design/generated/*` | Generated, committed, never hand-edited |
+| `design/generated/*` | Generated, committed, never hand-edited: IR, CSS, `typography.json`, `effects.json`, `layout.json`, `instances.json`, `assets.json`, `flows.json`, `registry.json`, `DESIGN.generated.md` |
 | `design/baselines/*` | Rendered PNGs + their hashes |
 | `scripts/design.mjs` | The middleware. It never parses `.elyx`; it shells out to `elyx` and consumes JSON |
 | `app/` | NSH TSX app; `App.test.tsx` asserts the running colors equal the Elyx tokens |
@@ -70,6 +70,12 @@ Exit codes: `0` ok · `1` drift · `2` policy violation · `3` environment (miss
   `@variants(...)` and `x = frame : base`; the implementation must exist and export the same
   name; every class or `token("…")` in either app must name a real role; forbidden effects
   (`mix-blend-mode`, `clip-path`, …) are rejected in the design source.
+- **v5 — typography, effects, layout, instances, assets, flows.** Every screen is resolved once
+  with `elyx tree --depth full`: text layers must match a declared text style; frames with several
+  children must be stacks or grids, with gaps and sizes on the scale; filters and shadows must be
+  declared (and each shadow matches a preset); instances must be registered components with a
+  declared variant; referenced assets must exist; connections must point at real layers. The
+  emitters turn that into the six JSON artifacts above, including the NSH `style` for each layer.
 - **v4 — visual baselines.** `baseline` renders every screen with `elyx render` and records
   its sha256; `baseline --verify` re-renders and fails on any change.
 

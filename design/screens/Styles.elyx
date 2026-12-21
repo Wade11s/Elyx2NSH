@@ -1,0 +1,85 @@
+import "tokens/colors.elyx" as colors
+import "tokens/radius.elyx" as radius
+import "tokens/space.elyx" as sp
+import "screens/Home.elyx" as homeScreen
+
+// A second screen that exercises the rest of the contract: a grid, the shadow
+// preset, a gradient fill and a gaussian blur, using only declared text styles.
+export styles = frame {
+  width: 390px,
+  height: 844px,
+  layout: {grid: {columns: [1fr, 1fr], column-gap: sp.space.s4, row-gap: sp.space.s4}},
+  fill: colors.colors.background,
+  padding: sp.space.s6,
+  connections: {target: homeScreen.home, label: "Back"},
+  children: [typeCard, shadowCard, gradientCard, blurCard],
+
+  typeCard = frame {
+    width: 100%,
+    height: .auto,
+    layout: {stack: {direction: .column, item-gap: sp.space.s2}},
+    fill: colors.colors.card,
+    corner-radius: radius.radius.lg,
+    border: {color: colors.colors.border, width: 1px},
+    padding: sp.space.s4,
+    children: [typeTitle, typeBody, typeLabel],
+
+    typeTitle = text {
+      contents: "Typography",
+      fill: colors.colors.cardForeground,
+      font-size: 16,
+      font-style: "SemiBold",
+      line-height: 1.4
+    }
+
+    typeBody = text {
+      width: 100%,
+      contents: "Five declared styles, no ad-hoc sizes.",
+      fill: colors.colors.mutedForeground,
+      font-size: 14,
+      line-height: 1.5
+    }
+
+    typeLabel = text {
+      contents: "Label",
+      fill: colors.colors.primary,
+      font-size: 14,
+      font-style: "SemiBold",
+      line-height: 1.5
+    }
+  }
+
+  shadowCard = frame {
+    width: 100%,
+    height: 80px,
+    layout: {stack: {direction: .column, item-gap: sp.space.s2}},
+    fill: colors.colors.card,
+    corner-radius: radius.radius.base,
+    shadow: {drop-shadow: {color: colors.colors.shadow, offset: point(0px, 6px), blur-radius: 18px, spread: 0px}},
+    padding: sp.space.s4,
+    children: [shadowLabel],
+
+    shadowLabel = text {
+      contents: "Card shadow",
+      fill: colors.colors.cardForeground,
+      font-size: 14,
+      font-style: "SemiBold",
+      line-height: 1.5
+    }
+  }
+
+  gradientCard = frame {
+    width: 100%,
+    height: 80px,
+    fill: {linear-gradient: {angle: 180deg, stops: [stop(0%, colors.colors.primary), stop(100%, colors.colors.secondary)]}},
+    corner-radius: radius.radius.base
+  }
+
+  blurCard = frame {
+    width: 100%,
+    height: 80px,
+    fill: colors.colors.muted,
+    corner-radius: radius.radius.base,
+    filter: {type: .gaussian-blur, radius: 6px}
+  }
+}

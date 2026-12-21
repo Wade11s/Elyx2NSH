@@ -37,14 +37,14 @@ const FAMILIES = [
   ["组件名与变体", 8, 1, "名册 + `@variants` 双向核对，实现必须导出同名"],
   ["诊断 / 格式 / CI", 4, 1, "`elyx diagnostics` 0/0/0 纳入 check"],
   ["屏幕渲染与基线", 6, 1, "elyx render + sha256，可 verify"],
-  ["文本与排版", 8, 0.5, "`elyx css --format json` 给了声明，但没有校验"],
-  ["效果（fill / shadow / filter）", 8, 0.4, "有对照表，未进生成管线"],
-  ["布局（stack / grid / 约束）", 10, 0, "结构性翻译交给 agent + 人看截图"],
-  ["实例与覆盖", 5, 0, "未校验 override 是否落到实现"],
-  ["语言 / 品牌 / 媒体上下文", 4, 0, "只做 appearance；其他轴未接"],
-  ["图片与资源", 4, 0, "没有资源发射或校验"],
-  ["流程 connections", 3, 0, "未读，未映射到路由"],
-  ["依赖 / exports / workspace", 3, 0, "`elyx deps` 未进管线"],
+  ["文本与排版", 8, 1, "5 个文本样式；任何字号/字重/行高不匹配即 exit 2"],
+  ["效果（fill / shadow / filter）", 8, 1, "四档分类 + 每层 NSH style 片段 + 阴影预设校验"],
+  ["布局（stack / grid / 约束）", 10, 0.8, "多子层必须 stack/grid；gap/padding/固定尺寸全部校验"],
+  ["实例与覆盖", 5, 0.7, "实例必须命中名册与变体；override 本身未逐项校验"],
+  ["语言 / 品牌 / 媒体上下文", 4, 0.25, "appearance 完整；context 轴已解析，未发到断点/ThemeScope"],
+  ["图片与资源", 4, 1, "资源清单 + 存在性校验 + 哈希"],
+  ["流程 connections", 3, 1, "读出连接并校验目标层存在"],
+  ["依赖 / exports / workspace", 3, 0.4, "依赖有无 elyx.lock 会被检查；exports 未校验"],
   ["评论 / 协作", 2, 0, "Pro 功能，未接"],
 ];
 const totalWeight = FAMILIES.reduce((sum, f) => sum + f[1], 0);
@@ -335,6 +335,7 @@ export fonts = tokens { sans: "Inter", mono: "Menlo" }
   <p>
     分母不是拍脑袋：<code>elyx man --list</code> 给出 <b>412 条 schema 路径</b>（属性级）。但按路径数算覆盖会失真
     （每种 layer 都重复同一批属性），所以这里按<b>能力族</b>加权，权重按“对代码一致性有多要紧”分配。
+    这一版补上了文本、效果、布局、实例、资源、流程六块，并各自配了失败用例。
   </p>
 
   <div class="tbl-wrap">
@@ -348,29 +349,29 @@ export fonts = tokens { sans: "Inter", mono: "Menlo" }
 
   <h3 class="blk">怎么读这个 ${coverage}%</h3>
   <ul class="clean" style="list-style:none;padding:0">
-    <li style="position:relative;padding-left:18px;margin-bottom:9px"><b>值层是 100%。</b>凡是“两边必须一模一样”的东西 —— 颜色、圆角、间距、字体族 —— 全部自动化、全部双向断言。这是这套中间件存在的理由。</li>
-    <li style="position:relative;padding-left:18px;margin-bottom:9px"><b>契约层也是 100%。</b>命名、变体、引用完整性、效果禁用、Elyx 诊断，都有明确的失败退出码。</li>
-    <li style="position:relative;padding-left:18px;margin-bottom:9px"><b>结构层接近 0，而且是有意的。</b>布局翻译没有确定性答案：同一份 stack 可以写成 flex + 三个 wrapper，也可以一行搞定。<b>把它自动化只会产出没人敢改的代码</b>。</li>
-    <li style="position:relative;padding-left:18px"><b>中间地带（文本样式、效果映射）各占一半</b> —— 工具已经能给出声明（<code>elyx css --format json</code>），但还没做校验。这是最值得补的两块，见下。</li>
+    <li style="position:relative;padding-left:18px;margin-bottom:9px"><b>值层 100%。</b>颜色、圆角、间距、字体族 —— 两边必须一模一样的东西全部自动化，并双向断言。</li>
+    <li style="position:relative;padding-left:18px;margin-bottom:9px"><b>契约层 100%。</b>命名、变体、引用、诊断、文本样式、效果档位、阴影预设，全都有失败退出码。</li>
+    <li style="position:relative;padding-left:18px;margin-bottom:9px"><b>结构层现在有规则，没有翻译。</b>多子层必须 stack/grid、gap 与 padding 必须落在步进、固定尺寸必须登记 —— 这些都能查；但“这段 stack 该写成几个组件”仍然只能由 agent 决定，人看截图验收。</li>
+    <li style="position:relative;padding-left:18px"><b>剩下 10% 是三件事：</b>上下文轴（brand/media）还没发到 <code>ThemeScope</code> 与断点；override 只校验到“实例/变体存在”；评论与协作是 Pro 功能，未接。</li>
   </ul>
 
-  <h3 class="blk">缺口与补齐成本</h3>
+  <h3 class="blk">这轮补上的六块</h3>
   <div class="tbl-wrap">
     <table>
-      <thead><tr><th>缺口</th><th>能做到什么程度</th><th>成本</th></tr></thead>
+      <thead><tr><th>补上的能力</th><th>做法</th><th>失败时的样子</th></tr></thead>
       <tbody>
-        <tr><td>文本样式 token</td><td>把 <code>fontSize</code> / <code>lineHeight</code> 组纳入 IR，生成 Tailwind 文本类映射表并校验</td><td>S–M</td></tr>
-        <tr><td>效果映射校验</td><td>读 <code>.elyx</code> 的 filter / shadow / fill，对照 contract 的三档给出“需要 style / shader / 不可得”，现在只有禁用扫描</td><td>M</td></tr>
-        <tr><td>实例与覆盖</td><td>用 <code>elyx tree --depth full</code> 校验每个 <code>instanceOf</code> 都有实现归属</td><td>M</td></tr>
-        <tr><td>lang / brand / media 上下文</td><td>brand → <code>ThemeScope</code>；media → 断点；lang 明确不进代码</td><td>M</td></tr>
-        <tr><td>资源（图片 / 图标）</td><td>从 <code>assets</code> 生成资源清单与校验，避免设计引用缺失文件</td><td>S</td></tr>
-        <tr><td>布局 / connections</td><td>不建议自动化；保持 agent + 截图验收</td><td>—</td></tr>
+        <tr><td>文本与排版</td><td>5 个文本样式进 IR 与三端产物；每个 text 层按 size/weight/lineHeight 匹配</td><td><code>uses 17px / 600 / 1.4, which is not a declared text style</code></td></tr>
+        <tr><td>效果</td><td>四档分类 + 每层 NSH <code>style</code> 片段 + 阴影预设</td><td><code>has a shadow (y 6, blur 9), which is not a declared shadow preset</code></td></tr>
+        <tr><td>布局</td><td>多子层必须 stack/grid；gap/padding 步进；固定尺寸白名单；网格列上限</td><td><code>places 2 children freeform; use a stack or a grid</code></td></tr>
+        <tr><td>实例</td><td>每个 <code>instanceOf</code> 必须命中名册与已声明变体</td><td><code>uses variant "tertiary" of Button, which the registry does not declare</code></td></tr>
+        <tr><td>资源</td><td>清单 + 存在性 + sha256</td><td><code>references assets/missing.png, which does not exist</code></td></tr>
+        <tr><td>流程</td><td>读出 <code>connections</code> 并解析别名，校验目标层存在</td><td><code>targets screens/Home.elyx#nope, which is not declared there</code></td></tr>
       </tbody>
     </table>
   </div>
   <div class="note">
-    <b>一句话：</b>把 Elyx 当成<b>值的来源与结构的参考</b>，覆盖度就是 100%；把它当成<b>代码生成器</b>，
-    覆盖度永远上不去 —— 不是中间件不够努力，是那件事本身没有确定答案。
+    <b>一句话：</b>把它当<b>值的来源 + 结构的规则</b>，覆盖度就是 90%；剩下那 10% 不是“没做”，
+    而是<b>没有确定答案可自动化</b>（组件切分、视觉验收、协作流程）。
   </div>
 </section>
 

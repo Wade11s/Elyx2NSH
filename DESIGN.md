@@ -13,6 +13,29 @@ Do not edit that file; edit `design/tokens/*.elyx` and run `npm run design:sync`
 | **Behavior, state, motion, a11y** | `app/` and `app-rs/` | express them in Elyx |
 | **Layout intent** | `design/screens/*.elyx` | copy a screen's coordinates into code |
 
+## The type ramp
+
+Five text styles, generated into `design/generated/typography.json` and `theme.type`:
+
+| Style | Size | Weight | Line height | Classes |
+| --- | --- | --- | --- | --- |
+| display | 28 | 600 | 1.2 | `text-[28px] font-semibold leading-[1.2]` |
+| title | 16 | 600 | 1.4 | `text-[16px] font-semibold leading-[1.4]` |
+| body | 14 | 400 | 1.5 | `text-[14px] font-normal leading-[1.5]` |
+| label | 14 | 600 | 1.5 | `text-[14px] font-semibold leading-[1.5]` |
+| caption | 14 | 400 | 1.5 | `text-[14px] font-normal leading-[1.5]` |
+
+Any text layer outside these is a `check` failure. No ad-hoc sizes, no tracking.
+
+## Layout rules
+
+- A frame with two or more children must use a stack or a grid; freeform is for overlays only and
+  `check` rejects it (add the ref to `layout.allowFreeformRefs` when it is deliberate).
+- Gaps and padding must be spacing steps (`contract.scale.spacing`); 13px is not a step.
+- Raw widths/heights must be listed in `layout.sizes` (40, 80, 390, 844); everything else is
+  `auto` or a percentage.
+- Grids take at most 4 columns.
+
 ## Mapping: Elyx → NSH
 
 | Elyx | NSH TSX | NSH Rust |
@@ -39,12 +62,15 @@ Do not edit that file; edit `design/tokens/*.elyx` and run `npm run design:sync`
 5. **A view is a column by default**; `flex` (or `flex-row`) makes a row. HTML intuition inverts here.
 6. **Hand-made overlays are forbidden.** Use `Dialog`/`Popover`/`Sheet` from `nsh/base`; a dropdown
    built from `View` has no keyboard or dismissal behavior and its tests still pass.
-7. **Effects have three tiers** (`contract.json` → `effects`): most of Elyx's vocabularies map to a
+7. **Effects come with a snippet.** `design/generated/effects.json` maps every layer's fill,
+   shadow and filter to the `style` an NSH view needs (`boxShadow`, `filter`, `backgroundImage`,
+   `borderRadius`, …). Copy it rather than re-deriving it.
+8. **Effects have three tiers** (`contract.json` → `effects`): most of Elyx's vocabularies map to a
    `style` prop (`filter`, `backdropFilter`, `maskImage` gradients, `clipPath` insets, `mixBlendMode`,
    `glassEffect`); a few need a shader (`.motion-blur`, `.zoom-blur`, progressive blur); and only
    `svg-filter`, URL masks, polygon clips and custom keyframes have no channel at all. `check` rejects
    the markers it cannot serve (`.motion-blur`, `.zoom-blur`, `filter.start`).
-8. **Generated files are read-only.** If `npm run design:check` reports drift, run `design:sync`;
+9. **Generated files are read-only.** If `npm run design:check` reports drift, run `design:sync`;
    do not edit `nsh.json`'s `theme`, `theme.generated.ts`, `theme_generated.rs`, `tokens.css` or `registry.json`.
 
 ## Before you call a screen done
@@ -58,3 +84,7 @@ node scripts/design.mjs baseline --verify
 
 Then look at the running app in light and dark. Every state the design shows must exist in code:
 `hover:`, `active:`, `focus-visible:`, `disabled:` — and every text color must be a role.
+
+The generated artifacts are the hand-off: `typography.json` (styles and every usage),
+`effects.json` (per-layer NSH `style`), `layout.json` (stacks, grids, gaps), `instances.json`,
+`assets.json`, `flows.json`.
