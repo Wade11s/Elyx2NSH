@@ -9,8 +9,8 @@
     "Home": {
       "source": "screens/Home.elyx",
       "file": "Home.png",
-      "bytes": 30047,
-      "sha256": "b3fa9f745dd7cc3172640141f61737b43be3ba1c2c91bc3f49ceb85a0e73a172",
+      "bytes": 30006,
+      "sha256": "6746b8f8696d1851c9a33b47382bdeac54fff3a8e8cbc71a51e2e53bb0835966",
       "elyx": "1.0.2"
     }
   }

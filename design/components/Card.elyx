@@ -20,6 +20,7 @@ export base = frame {
   }
 
   body = text {
+    width: 100%,
     contents: "One source for the app's colors, radii and spacing.",
     fill: colors.colors.mutedForeground,
     font-size: 14,

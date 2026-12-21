@@ -26,7 +26,11 @@ design/tokens/*.elyx ──elyx tokens──> design/generated/theme.json (IR)
 npm run design:sync     # regenerate everything (idempotent, byte-stable)
 npm run design:check    # CI: drift + policy + reference integrity
 npm run verify          # the full loop, including both NSH apps and the baselines
+bash scripts/capture.sh # Elyx renders + NSH screenshots, for the comparison page
+node scripts/comparison.mjs  # rebuild docs/elyx-vs-nsh.html from those captures
 ```
+
+The result, side by side: [`docs/elyx-vs-nsh.html`](docs/elyx-vs-nsh.html).
 
 Exit codes: `0` ok · `1` drift · `2` policy violation · `3` environment (missing `elyx`/`nsh`).
 
@@ -45,6 +49,7 @@ Exit codes: `0` ok · `1` drift · `2` policy violation · `3` environment (miss
 | `app/` | NSH TSX app; `App.test.tsx` asserts the running colors equal the Elyx tokens |
 | `app-rs/` | NSH Rust app; `tokens::generated_tokens_match_the_ir` asserts the constants equal the IR |
 | `tests/` | 21 node tests: idempotency, drift, every policy, every exit code, baselines |
+| `app/tools/capture.test.tsx` | Screenshots the running app for the comparison page (off unless `scripts/capture.sh` flips it) |
 
 ## The stages, as built
 

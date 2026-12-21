@@ -29,26 +29,42 @@ primary = frame : base {
   left: 0px,
   top: 0px,
   fill: colors.colors.primary,
-  label { fill[0].color: colors.colors.primaryForeground }
+
+  label {
+    contents: "Primary",
+    fill[0].color: colors.colors.primaryForeground
+  }
 }
 
 secondary = frame : base {
   left: 0px,
   top: 120px,
   fill: colors.colors.secondary,
-  label { fill[0].color: colors.colors.secondaryForeground }
+
+  label {
+    contents: "Secondary",
+    fill[0].color: colors.colors.secondaryForeground
+  }
 }
 
 ghost = frame : base {
   left: 0px,
   top: 240px,
   fill: rgb(0%, 0%, 0%, 0%),
-  label { fill[0].color: colors.colors.foreground }
+
+  label {
+    contents: "Ghost",
+    fill[0].color: colors.colors.foreground
+  }
 }
 
 danger = frame : base {
   left: 0px,
   top: 360px,
   fill: colors.colors.destructive,
-  label { fill[0].color: colors.colors.primaryForeground }
+
+  label {
+    contents: "Delete",
+    fill[0].color: colors.colors.primaryForeground
+  }
 }
