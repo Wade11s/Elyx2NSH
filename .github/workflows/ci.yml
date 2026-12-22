@@ -16,7 +16,7 @@ jobs:
           node-version: 24
 
       - name: Install the Elyx CLI
-        run: npm install --global @elyx-design/cli
+        run: npm install --global @elyx-design/cli@1.0.3
 
       - name: Install nsh
         uses: native-shell/setup-nsh@v1

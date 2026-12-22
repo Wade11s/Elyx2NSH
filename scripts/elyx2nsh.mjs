@@ -45,7 +45,7 @@ const DEFAULT_ROOT = process.env.DESIGN_ROOT ? path.resolve(process.env.DESIGN_R
 /* ------------------------------------------------------------------ args */
 
 /** Flags that never take a value. Anything else may be written `--name value` or `--name=value`. */
-const BOOLEAN_FLAGS = new Set(["strict", "json", "all", "verify", "quiet", "force", "scripts", "help", "version"]);
+const BOOLEAN_FLAGS = new Set(["strict", "json", "all", "verify", "quiet", "force", "scripts", "help", "version", "nested-project"]);
 
 function parseArgs(argv) {
   const args = { _: [], flags: new Set(), values: new Map() };
@@ -223,6 +223,7 @@ function elyxJson(cwd, args, what) {
  */
 function loadTokens(root, contract) {
   const projectDir = path.resolve(root, contract.elyx.project);
+  const baseAppearance = projectBaseAppearance(projectDir);
   const colors = new Map(); // name -> { light, dark, sources }
   const numbers = new Map(); // "scope.name" -> number
   const strings = new Map(); // "scope.name" -> string
@@ -232,18 +233,14 @@ function loadTokens(root, contract) {
   const files = contract.elyx.tokenFiles;
   if (!files?.length) throw policy("contract.elyx.tokenFiles is empty");
 
+  const records = [];
   for (const file of files) {
     const data = elyxJson(projectDir, ["tokens", file], `tokens ${file}`);
     for (const token of data.tokens ?? []) {
       if (token.visibility !== "export") continue;
       const context = token.context ?? {};
       if (token.type === "color") {
-        const entry = colors.get(token.name) ?? { light: null, dark: null, sources: [] };
-        if (context.appearance === "dark") entry.dark = token.value;
-        else if (!context.appearance || context.appearance === "light") entry.light = token.value;
-        else problems.push(`${file}: color "${token.name}" has an unsupported context ${JSON.stringify(context)}`);
-        entry.sources.push(`${file}#${(token.rootScope ?? []).join(".")}.${token.name}`);
-        colors.set(token.name, entry);
+        records.push({ file, token, context });
       } else if (token.type === "number") {
         const scope = (token.rootScope ?? [])[0] ?? "value";
         numbers.set(`${scope}.${token.name}`, token.value);
@@ -255,16 +252,153 @@ function loadTokens(root, contract) {
     }
   }
 
+  assignColorSides(records, colors, problems, baseAppearance);
+  resolveColorAliases(records, colors, problems, baseAppearance);
+
   for (const [name, entry] of colors) {
-    if (entry.light == null && entry.dark == null) problems.push(`color "${name}" has no value in any appearance`);
+    if (entry.light == null && entry.dark == null && !entry.failed) problems.push(`color "${name}" has no value in any appearance`);
   }
 
-  return { projectDir, colors, numbers, strings, stringSources, problems };
+  return { projectDir, baseAppearance, colors, numbers, strings, stringSources, problems: [...new Set(problems)] };
+}
+
+/** The appearance a context-free token means: `baseAppearance` of the Elyx project. */
+function projectBaseAppearance(projectDir) {
+  try {
+    const config = elyxJson(projectDir, ["project-config", projectDir], "project-config");
+    const value = config?.effectiveConfig?.baseAppearance;
+    if (typeof value === "string" && value) return value;
+  } catch {
+    // Older Elyx builds have no project-config; fall back to the file.
+  }
+  for (let dir = projectDir; ; dir = path.dirname(dir)) {
+    const file = path.join(dir, "elyx.json");
+    if (fs.existsSync(file)) {
+      try {
+        const value = readJson(file)?.baseAppearance;
+        if (typeof value === "string" && value) return value;
+      } catch {
+        // A broken project file is the diagnostics' problem, not ours.
+      }
+      break;
+    }
+    if (path.dirname(dir) === dir) break;
+  }
+  return "light";
+}
+
+/** Which side of the theme a token's context speaks for. */
+function colorSide(context, baseAppearance) {
+  if (context.appearance === "dark") return "dark";
+  if (context.appearance === "light") return "light";
+  if (!context.appearance) return baseAppearance === "dark" ? "dark" : "light";
+  return null;
+}
+
+/**
+ * First pass: put every token's context on the right side of the theme.
+ * Context-free values mean the project's `baseAppearance`, not always light.
+ */
+function assignColorSides(records, colors, problems, baseAppearance) {
+  for (const record of records) {
+    const { token, context, file } = record;
+    const entry = colors.get(token.name) ?? { light: null, dark: null, sources: [] };
+    entry.sources.push(`${file}#${(token.rootScope ?? []).join(".")}.${token.name}`);
+    const side = colorSide(context, baseAppearance);
+    if (side == null) {
+      problems.push(`${file}: color "${token.name}" has an unsupported context ${JSON.stringify(context)}`);
+    }
+    record.side = side;
+    colors.set(token.name, entry);
+  }
+}
+
+/** Pick the record an alias points at, preferring the same appearance, then the base value. */
+function aliasTarget(byName, alias, side, baseAppearance) {
+  const root = (alias.rootScope ?? [])[0] ?? null;
+  const candidates = byName.get(alias.name) ?? [];
+  const rooted = root == null ? candidates : candidates.filter((r) => ((r.token.rootScope ?? [])[0] ?? null) === root);
+  const pool = rooted.length ? rooted : candidates;
+  return (
+    pool.find((r) => r.side === side) ??
+    pool.find((r) => !r.context.appearance) ??
+    pool.find((r) => r.side === (baseAppearance === "dark" ? "dark" : "light")) ??
+    pool[0] ??
+    null
+  );
+}
+
+/**
+ * Second pass: resolve `token.alias` chains (plain, chained and `opacity(...)`).
+ * `elyx tokens` emits alias entries with no `value` at all, and a derived token's
+ * alias `rootScope` can point at the base group rather than its own scope.
+ */
+function resolveColorAliases(records, colors, problems, baseAppearance) {
+  const byName = new Map();
+  for (const record of records) {
+    if (!byName.has(record.token.name)) byName.set(record.token.name, []);
+    byName.get(record.token.name).push(record);
+  }
+
+  const resolve = (record, side, stack) => {
+    const { token, file } = record;
+    const key = `${file}#${(token.rootScope ?? []).join(".")}.${token.name}@${side}`;
+    if (stack.includes(key)) {
+      const error = new Error("circular alias");
+      error.cycle = [...stack.slice(stack.indexOf(key)), key];
+      throw error;
+    }
+    if (token.value != null && typeof token.value !== "object") return token.value;
+    if (!token.alias) return token.value ?? null;
+    const next = [...stack, key];
+    const target = aliasTarget(byName, token.alias, side, baseAppearance);
+    if (!target) throw new Error(`alias "${token.alias.name}" is not exported`);
+    const base = resolve(target, side, next);
+    const rgba = parseColor(base);
+    if (!rgba) return base; // a number or an unusual string: keep it as is
+    const opacity = typeof token.alias.opacity === "number" ? Math.round(token.alias.opacity * 1e6) / 1e6 : 1;
+    const alpha = Math.min(1, Math.max(0, Math.round(rgba[3] * opacity * 1e4) / 1e4));
+    return `rgb(${rgba[0]} ${rgba[1]} ${rgba[2]} / ${alpha})`;
+  };
+
+  for (const record of records) {
+    const { token, file, side } = record;
+    if (side == null) continue;
+    const entry = colors.get(token.name);
+    if (!entry || entry.failed) continue;
+    try {
+      const value = resolve(record, side, []);
+      if (value != null) entry[side] = value;
+    } catch (error) {
+      entry.failed = true;
+      if (error.cycle) problems.push(`color "${token.name}" has a circular alias chain (${error.cycle.join(" -> ")})`);
+      else problems.push(`${file}: cannot resolve color "${token.name}": ${error.message}`);
+    }
+  }
+
+  // Dark-first projects declare light overrides only for what differs: everything
+  // else keeps the base value, so the light side must not stay empty.
+  if (baseAppearance === "dark") {
+    for (const [name, entry] of colors) {
+      if (entry.failed || entry.light != null || entry.dark == null) continue;
+      const candidates = byName.get(name) ?? [];
+      const record = candidates.find((r) => !r.context.appearance) ?? candidates[0];
+      if (!record) continue;
+      try {
+        const value = resolve(record, "light", []);
+        if (value != null) entry.light = value;
+      } catch (error) {
+        entry.failed = true;
+        if (error.cycle) problems.push(`color "${name}" has a circular alias chain (${error.cycle.join(" -> ")})`);
+        else problems.push(`cannot resolve color "${name}" for the light appearance: ${error.message}`);
+      }
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ IR */
 
-function buildIR(root, contract, tokens, elyxVersion) {
+function buildIR(root, contract, tokens) {
   const warnings = [];
   const roles = contract.theme.colorRoles;
 
@@ -308,18 +442,20 @@ function buildIR(root, contract, tokens, elyxVersion) {
   }
 
   const type = {};
+  const weightClasses = { 400: "font-normal", 500: "font-medium", 600: "font-semibold", 700: "font-bold", 800: "font-bold", 900: "font-bold" };
   for (const [name, style] of Object.entries(contract.theme.type ?? {})) {
     const size = resolveNumber(tokens.numbers, style.size, `type "${name}" size`);
     const weight = resolveNumber(tokens.numbers, style.weight, `type "${name}" weight`);
-    const lineHeight = resolveNumber(tokens.numbers, style.lineHeight, `type "${name}" line height`);
-    if (![400, 500, 600, 700, 800, 900].includes(weight)) throw policy(`type "${name}" weight ${weight} is not a CSS weight`);
+    // Natural line height is `null` in `elyx tree`; it is a valid declaration, not a missing token.
+    const lineHeight = style.lineHeight == null ? null : resolveNumber(tokens.numbers, style.lineHeight, `type "${name}" line height`);
+    if (!weightClasses[weight]) throw policy(`type "${name}" weight ${weight} is not a CSS weight`);
     const sizeRounded = Math.round(size * 100) / 100;
-    const lineRounded = Math.round(lineHeight * 100) / 100;
+    const lineRounded = lineHeight == null ? null : Math.round(lineHeight * 100) / 100;
     type[name] = {
       size: sizeRounded,
       weight,
       lineHeight: lineRounded,
-      className: `text-[${sizeRounded}px] ${weight >= 700 ? "font-bold" : weight >= 600 ? "font-semibold" : weight >= 500 ? "font-medium" : "font-normal"} leading-[${lineRounded}]`,
+      className: lineRounded == null ? `text-[${sizeRounded}px] ${weightClasses[weight]}` : `text-[${sizeRounded}px] ${weightClasses[weight]} leading-[${lineRounded}]`,
     };
   }
 
@@ -333,7 +469,6 @@ function buildIR(root, contract, tokens, elyxVersion) {
     generatedBy: MARK,
     generator: GENERATOR,
     source: {
-      elyx: elyxVersion,
       tokens: contract.elyx.tokenFiles,
       hash: sha256(canonical({ colors, radius, space, fonts, type })),
     },
@@ -372,9 +507,9 @@ function emitTS(ir) {
   const space = Object.entries(ir.space).map(([k, v]) => `    ${JSON.stringify(k)}: ${v},`).join("\n");
   const fonts = Object.entries(ir.fonts ?? {}).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join("\n");
   const type = Object.entries(ir.type ?? {})
-    .map(([k, v]) => `    ${JSON.stringify(k)}: { size: ${v.size}, weight: ${v.weight}, lineHeight: ${v.lineHeight}, className: ${JSON.stringify(v.className)} },`)
+    .map(([k, v]) => `    ${JSON.stringify(k)}: { size: ${v.size}, weight: ${v.weight}, lineHeight: ${v.lineHeight == null ? "null" : v.lineHeight}, className: ${JSON.stringify(v.className)} },`)
     .join("\n");
-  return `${HEADER("//")}// Source: design/contract.json + design/tokens/*.elyx (elyx ${ir.source.elyx})
+  return `${HEADER("//")}// Source: design/contract.json + design/tokens/*.elyx (hash ${ir.source.hash.slice(0, 12)})
 import { token } from "nsh";
 
 export const theme = {
@@ -428,10 +563,11 @@ function emitRust(ir) {
     .flatMap(([k, v]) => [
       `pub const TEXT_${SCREAMING(k)}_PX: f32 = ${v.size.toFixed(1)};`,
       `pub const TEXT_${SCREAMING(k)}_WEIGHT: u16 = ${v.weight};`,
-      `pub const TEXT_${SCREAMING(k)}_LINE_HEIGHT: f32 = ${v.lineHeight.toFixed(2)};`,
+      // A natural line height has no constant: the platform's own leading applies.
+      ...(v.lineHeight == null ? [] : [`pub const TEXT_${SCREAMING(k)}_LINE_HEIGHT: f32 = ${v.lineHeight.toFixed(2)};`]),
     ])
     .join("\n");
-  return `${HEADER("//")}// Source: design/contract.json + design/tokens/*.elyx (elyx ${ir.source.elyx})
+  return `${HEADER("//")}// Source: design/contract.json + design/tokens/*.elyx (hash ${ir.source.hash.slice(0, 12)})
 // Colors are 0xRRGGBBAA.
 #![allow(dead_code)]
 
@@ -464,9 +600,9 @@ function emitCSS(ir) {
   const radius = Object.entries(ir.radius).map(([k, v]) => `  --radius${k === "base" ? "" : `-${k}`}: ${v}px;`).join("\n");
   const fonts = Object.entries(ir.fonts ?? {}).map(([k, v]) => `  --${k}: ${v};`).join("\n");
   const type = Object.entries(ir.type ?? {})
-    .map(([k, v]) => `  --text-${k}-size: ${v.size}px; --text-${k}-line-height: ${v.lineHeight}; --text-${k}-weight: ${v.weight};`)
+    .map(([k, v]) => `  --text-${k}-size: ${v.size}px; --text-${k}-line-height: ${v.lineHeight == null ? "normal" : v.lineHeight}; --text-${k}-weight: ${v.weight};`)
     .join("\n");
-  return `${HEADER("/*")}   Source: design/tokens/*.elyx (elyx ${ir.source.elyx}) */
+  return `${HEADER("/*")}   Source: design/tokens/*.elyx (hash ${ir.source.hash.slice(0, 12)}) */
 
 :root {
 ${block("light")}
@@ -494,7 +630,7 @@ function emitDesignDoc(ir, contract, analysis) {
 
 # Design contract
 
-Generated from \`design/contract.json\` and \`design/tokens/*.elyx\` (elyx ${ir.source.elyx}).
+Generated from \`design/contract.json\` and \`design/tokens/*.elyx\` (hash ${ir.source.hash.slice(0, 12)}).
 Read this before designing a screen or implementing one.
 
 ## Colors
@@ -522,7 +658,7 @@ ${Object.entries(ir.type ?? {})
     const used = analysis?.artifacts.typography.usages.filter((use) => {
       return use.size === style.size && use.weight === style.weight && use.lineHeight === style.lineHeight;
     }).length ?? 0;
-    return `- **${name}** — ${style.size}px / ${style.weight} / ${style.lineHeight} → \`${style.className}\` (${used} layer${used === 1 ? "" : "s"})`;
+    return `- **${name}** — ${style.size}px / ${style.weight} / ${style.lineHeight ?? "natural"} → \`${style.className}\` (${used} layer${used === 1 ? "" : "s"})`;
   })
   .join("\n") || "- (none)"}
 
@@ -607,7 +743,6 @@ function emitManifest(ir, files) {
       schema: 1,
       generatedBy: MARK,
       generator: GENERATOR,
-      elyx: ir.source.elyx,
       hash: ir.source.hash,
       files: files.map((f) => ({ path: f.path, sha256: sha256(f.content) })),
     },
@@ -783,7 +918,7 @@ function plan(root) {
   if (!elyxVersion) throw env("elyx is not on PATH (npm install -g @elyx-design/cli)");
 
   const tokens = loadTokens(root, contract);
-  const built = buildIR(root, contract, tokens, elyxVersion);
+  const built = buildIR(root, contract, tokens);
   const { ir, warnings, unmapped } = built;
 
   const out = (key) => {
@@ -984,6 +1119,46 @@ function copyTree(from, to, skip = new Set()) {
   }
 }
 
+/** Every file a copy would write, computed before anything is written. */
+function planCopy(from, to, skip = new Set()) {
+  const plan = [];
+  const visit = (sourceDir, targetDir) => {
+    for (const entry of fs.readdirSync(sourceDir, { withFileTypes: true })) {
+      if (skip.has(entry.name)) continue;
+      const source = path.join(sourceDir, entry.name);
+      const target = path.join(targetDir, entry.name);
+      if (entry.isDirectory()) visit(source, target);
+      else plan.push({ source, target });
+    }
+  };
+  visit(from, to);
+  return plan;
+}
+
+/** The nearest `elyx.json` at or above a directory, if any. */
+function findElyxProject(dir) {
+  for (let at = dir; ; at = path.dirname(at)) {
+    const file = path.join(at, "elyx.json");
+    if (fs.existsSync(file)) return file;
+    if (path.dirname(at) === at) return null;
+  }
+}
+
+/** Existing design sources (`.elyx` files and token dirs) init must not overwrite. */
+function existingDesignSources(designDir) {
+  const found = [];
+  if (!fs.existsSync(designDir)) return found;
+  for (const sub of ["tokens", "components", "screens"]) {
+    const dir = path.join(designDir, sub);
+    if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) found.push(dir);
+  }
+  for (const file of walk(designDir, (f) => f.endsWith(".elyx"))) {
+    if (file.split(path.sep).some((part) => part === "generated" || part === "baselines")) continue;
+    found.push(file);
+  }
+  return found;
+}
+
 /**
  * Install the contract into the current project: the design source, the contract,
  * and optionally the agent skill and the package scripts.
@@ -1000,7 +1175,33 @@ function cmdInit(args) {
     throw policy(`${rel(root, designDir)}/contract.json already exists; pass --force to overwrite`);
   }
 
-  copyTree(template, designDir, new Set(["generated", "baselines"]));
+  // Decide the whole copy plan before writing anything: an existing Elyx project
+  // usually has tokens but no contract.json yet, and must not be clobbered.
+  const skip = new Set(["generated", "baselines"]);
+  const plan = planCopy(template, designDir, skip);
+  const projectFile = findElyxProject(designDir);
+  const nested = args.flags.has("nested-project") || args.values.get("nested-project") === "true";
+  const skipProject = Boolean(projectFile) && !nested;
+  const writes = plan.filter((item) => !(skipProject && item.target === path.join(designDir, "elyx.json")));
+
+  if (!force) {
+    const collisions = new Set(writes.filter((item) => fs.existsSync(item.target)).map((item) => item.target));
+    for (const file of existingDesignSources(designDir)) collisions.add(file);
+    if (collisions.size) {
+      throw policy(
+        `${rel(root, designDir)} already contains ${collisions.size} file(s) that init would overwrite; pass --force to replace them`,
+        [...collisions].sort().map((file) => rel(root, file)),
+      );
+    }
+  }
+
+  for (const item of writes) {
+    fs.mkdirSync(path.dirname(item.target), { recursive: true });
+    fs.copyFileSync(item.source, item.target);
+  }
+  if (skipProject) {
+    console.log(`note      kept the existing ${rel(root, projectFile)}; not writing ${rel(root, designDir)}/elyx.json (pass --nested-project to nest a second project)`);
+  }
 
   const contractPath = path.join(designDir, "contract.json");
   const contract = readJson(contractPath);
@@ -1149,7 +1350,7 @@ function cmdExplain(planned, role) {
     const style = ir.type[role];
     lines.push(`role      ${role} (text style)`);
     lines.push(`source    tokens ${contract.theme.type[role].size}, ${contract.theme.type[role].weight}, ${contract.theme.type[role].lineHeight}`);
-    lines.push(`value     ${style.size}px / ${style.weight} / ${style.lineHeight}`);
+    lines.push(`value     ${style.size}px / ${style.weight} / ${style.lineHeight ?? "natural"}`);
     lines.push(`classes   ${style.className}`);
   } else if (fontPath) {
     lines.push(`role      ${role}`);

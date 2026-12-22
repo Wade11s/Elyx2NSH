@@ -3,7 +3,7 @@
 
 # Design contract
 
-Generated from `design/contract.json` and `design/tokens/*.elyx` (elyx 1.0.2).
+Generated from `design/contract.json` and `design/tokens/*.elyx` (hash 73e11984f662).
 Read this before designing a screen or implementing one.
 
 ## Colors
