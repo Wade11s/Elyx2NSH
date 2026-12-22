@@ -51,7 +51,7 @@ Exit codes: `0` ok · `1` drift · `2` policy violation · `3` environment (miss
 | `scripts/elyx2nsh.mjs` | The middleware. It never parses `.elyx`; it shells out to `elyx` and consumes JSON |
 | `app/` | NSH TSX app; `App.test.tsx` asserts the running colors equal the Elyx tokens |
 | `app-rs/` | NSH Rust app; `tokens::generated_tokens_match_the_ir` asserts the constants equal the IR |
-| `tests/` | 21 node tests: idempotency, drift, every policy, every exit code, baselines |
+| `tests/` | The `node --test` suite: idempotency, drift, every policy, every exit code, baselines, tokens |
 | `app/assets/fonts/` | Inter (Latin subset, 28 KB per weight) + `OFL.txt`: the design font, shipped so both sides draw the same face |
 | `app/tools/capture.test.tsx` | Screenshots the running app for the comparison page (off unless `scripts/capture.sh` flips it) |
 
@@ -110,14 +110,22 @@ maintainable rather than magic.
 
 ## Install it into another project
 
-The same repository is the package: `elyx2nsh` (a CLI) plus a skill.
+The same repository is the package: `elyx2nsh` (a CLI) plus a skill. It is **not published on
+npm**, so install it from Git (pin a commit or tag) or from a packed tarball.
 
 ```bash
-npm i -D elyx2nsh                      # or: npm i -D ../elyx2nsh-0.1.0.tgz
+# From Git: pin a commit or tag so the install is reproducible
+npm i -D github:Wade11s/Elyx2NSH#<commit-or-tag>
+# or, from a checkout of this repository:
+npm pack                                       # writes elyx2nsh-0.1.0.tgz
+npm i -D ./elyx2nsh-0.1.0.tgz
+
 npx elyx2nsh init --app app --skills .claude/skills --scripts
 npx elyx2nsh sync                      # generate the theme and the artifacts
 npx elyx2nsh check                     # 0 ok, 1 drift, 2 policy, 3 environment
 ```
+
+`npm run elyx2nsh:*` scripts are wrappers around the same CLI, so either form works.
 
 `init` writes `design/` (tokens, components, screens, `contract.json`), rewrites the contract's
 outputs to the app you have, copies the starter components the screens instance, installs the
