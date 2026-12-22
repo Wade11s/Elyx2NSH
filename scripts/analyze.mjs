@@ -19,12 +19,52 @@ const colorOf = (color) => (typeof color === "string" ? color : color?.value);
 const lengthOf = (value) => (typeof value === "number" ? value : (value?.value ?? null));
 const near = (a, b, e = 0.02) => Math.abs(a - b) <= e;
 
-function walk(node, fn, parents = []) {
+/**
+ * One `contract.elyx.screens` entry. Accepted forms:
+ *   "screens/Home.elyx"                     — the whole file
+ *   "design/screens/today.elyx#today"       — one artboard / state inside the file
+ *   { file, ref?, label? }                  — the same, as an object
+ * The `key` is what artifacts use as a stable screen identifier.
+ */
+export function parseScreenEntry(entry) {
+  if (entry && typeof entry === "object") {
+    const file = String(entry.file ?? "");
+    const ref = entry.ref == null || entry.ref === "" ? null : String(entry.ref);
+    return { file, ref, key: String(entry.label ?? ref ?? file) };
+  }
+  const text = String(entry ?? "");
+  const hash = text.lastIndexOf("#");
+  const file = hash > 0 ? text.slice(0, hash) : text;
+  const ref = hash > 0 ? text.slice(hash + 1) || null : null;
+  return { file, ref, key: ref ?? file };
+}
+
+/** A screen path relative to the Elyx project, whether written root- or project-relative. */
+export function projectRelativeFile(file, project) {
+  const prefix = String(project ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
+  const normalized = String(file ?? "").replace(/\\/g, "/").replace(/^\.\//, "");
+  if (prefix && normalized.startsWith(`${prefix}/`)) return normalized.slice(prefix.length + 1);
+  return normalized;
+}
+
+/**
+ * Walk the layers that are actually drawn. A `display: .none` subtree is not part
+ * of the screen: analysing it would check gaps, sizes and instances nobody sees.
+ */
+function walk(node, fn, parents = [], isRoot = true) {
+  if (!isRoot && node.hidden === true) return;
   fn(node, parents);
-  for (const child of node.children ?? []) walk(child, fn, [...parents, node]);
+  for (const child of node.children ?? []) walk(child, fn, [...parents, node], false);
 }
 
 const refOf = (node) => node.symbol ?? node.name ?? "(unnamed)";
+
+/** The file an `asset` layer draws: `elyx tree` calls it `contents`. */
+function assetPath(asset) {
+  if (!asset) return null;
+  if (typeof asset === "string") return asset;
+  return asset.file ?? asset.path ?? asset.contents ?? null;
+}
 
 /** Pull every fact the contract cares about out of one resolved screen. */
 export function readScreen(tree, file) {
@@ -43,24 +83,28 @@ export function readScreen(tree, file) {
       }
     }
     if (node.type === "asset" || node.asset) {
-      screen.assets.push({ ref, kind: "asset", file: node.asset?.file ?? node.asset?.path ?? null });
+      screen.assets.push({ ref, kind: "asset", file: assetPath(node.asset) });
     }
 
     if (node.text) {
       const font = node.text.font ?? {};
+      // Token-bound values arrive as `{ token, value }`; literals arrive bare.
+      const size = lengthOf(font.size);
+      const lineHeight = lengthOf(font.lineHeight);
       screen.text.push({
         ref,
         content: String(node.text.content ?? "").slice(0, 48),
-        size: round(font.size ?? 0),
+        size: size == null ? 0 : round(size),
         weight: WEIGHTS[font.style] ?? 400,
-        lineHeight: font.lineHeight == null ? null : round(font.lineHeight),
+        lineHeight: font.lineHeight == null || lineHeight == null ? null : round(lineHeight),
         letterSpacing: font.letterSpacing ?? "0%",
-        family: font.family ?? null,
+        family: typeof font.family === "string" ? font.family : (font.family?.value ?? null),
       });
     }
 
     const layout = node.layout ?? { type: "free" };
-    if (node.type === "frame" || (node.children ?? []).length > 0) {
+    const children = (node.children ?? []).filter((child) => child && child.hidden !== true);
+    if (node.type === "frame" || children.length > 0) {
       screen.layout.push({
         ref,
         type: layout.type ?? "free",
@@ -73,7 +117,7 @@ export function readScreen(tree, file) {
         rows: layout.rows ?? null,
         align: layout.alignItems ?? null,
         justify: layout.justifyContent ?? null,
-        children: (node.children ?? []).length,
+        children: children.length,
         size: node.size ?? null,
         constraints: node.constraints ?? null,
         parents: parents.length,
@@ -114,9 +158,14 @@ export function readScreen(tree, file) {
 
 /** `connections` are not in `elyx tree`; read them from the source with a narrow scan. */
 export function readFlows(projectDir, contract) {
-  const files = contract.elyx.screens ?? [];
   const flows = [];
-  for (const file of files) {
+  const seen = new Set();
+  for (const entry of contract.elyx.screens ?? []) {
+    const parsed = parseScreenEntry(entry);
+    const file = projectRelativeFile(parsed.file, contract.elyx.project);
+    // Two refs of one file share its connections; read the source once.
+    if (seen.has(file)) continue;
+    seen.add(file);
     const full = path.join(projectDir, file);
     if (!fs.existsSync(full)) continue;
     const source = fs.readFileSync(full, "utf8");
@@ -310,10 +359,14 @@ export function nshStyle(layer, colorCss) {
       .join(", ");
     style.backgroundImage = `${gradient.gradient ?? "linear"}-gradient(${round(gradient.angle ?? 180)}deg, ${stops})`;
   }
-  if (layer.cornerRadius) style.borderRadius = layer.cornerRadius.value;
+  if (layer.cornerRadius) {
+    const radius = lengthOf(layer.cornerRadius);
+    if (radius != null) style.borderRadius = radius;
+  }
   const border = layer.borders[0];
   if (border) {
-    style.borderWidth = border.width;
+    const width = lengthOf(border.width);
+    if (width != null) style.borderWidth = width;
     style.borderColor = colorCss(colorOf(border.color) ?? "#000000");
   }
   if (layer.shadows.length) {

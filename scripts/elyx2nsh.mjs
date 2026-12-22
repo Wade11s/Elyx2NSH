@@ -32,6 +32,8 @@ import {
   checkLayout,
   checkTypography,
   nshStyle,
+  parseScreenEntry,
+  projectRelativeFile,
   readFlows,
   readScreen,
 } from "./analyze.mjs";
@@ -187,6 +189,8 @@ const colorHex = (value) => {
 /* ------------------------------------------------------------------ tools */
 
 const toolCache = new Map();
+/** Real screens are 1.5–5 MB of tree JSON; Node's default `maxBuffer` is 1 MiB. */
+const MAX_BUFFER = 64 * 1024 * 1024;
 
 function toolVersion(bin) {
   if (toolCache.has(bin)) return toolCache.get(bin);
@@ -197,13 +201,13 @@ function toolVersion(bin) {
 }
 
 function elyxRaw(cwd, args) {
-  const run = spawnSync("elyx", args, { cwd, encoding: "utf8" });
+  const run = spawnSync("elyx", args, { cwd, encoding: "utf8", maxBuffer: MAX_BUFFER });
   if (run.error) throw env(`cannot run elyx: ${run.error.message}`);
   return { status: run.status, stdout: run.stdout ?? "", stderr: run.stderr ?? "" };
 }
 
 function elyxJson(cwd, args, what) {
-  const run = spawnSync("elyx", args, { cwd, encoding: "utf8" });
+  const run = spawnSync("elyx", args, { cwd, encoding: "utf8", maxBuffer: MAX_BUFFER });
   if (run.error) throw env(`cannot run elyx: ${run.error.message}`);
   if (run.status !== 0) {
     throw env(`elyx ${args.join(" ")} failed (${what})`, [`${run.stdout || ""}${run.stderr || ""}`.trim().slice(0, 800)]);
@@ -782,21 +786,26 @@ function analyzeProject(root, contract, ir) {
   const warnings = [];
   const assetFiles = new Set();
 
-  for (const file of contract.elyx.screens ?? []) {
+  for (const entry of contract.elyx.screens ?? []) {
+    const parsed = parseScreenEntry(entry);
+    const file = projectRelativeFile(parsed.file, contract.elyx.project);
+    const args = refArgs(["tree", file, "--depth", "full"], parsed.ref);
     let tree;
     try {
-      tree = elyxJson(projectDir, ["tree", file, "--depth", "full"], `tree ${file}`);
+      tree = elyxJson(projectDir, args, `tree ${parsed.key}`);
     } catch (error) {
       // A screen that cannot be resolved is a design error, not a missing tool.
-      errors.push(`${file}: cannot be resolved — ${error.message}${error.details?.length ? ` (${error.details[0].split("\n")[0]})` : ""}`);
+      errors.push(`${parsed.key}: cannot be resolved — ${error.message}${error.details?.length ? ` (${error.details[0].split("\n")[0]})` : ""}`);
       continue;
     }
     const screen = readScreen(tree, file);
+    screen.id = parsed.key;
+    screen.ref = parsed.ref ?? screen.ref;
     checkTypography(screen, tables, ir, errors);
     checkLayout(screen, contract, scale, errors);
     checkEffects(screen, tables, ir, colorCss, errors, warnings);
     checkInstances(screen, contract, projectDir, errors, warnings);
-    for (const file of checkAssets(screen, projectDir, errors)) assetFiles.add(file);
+    for (const asset of checkAssets(screen, projectDir, errors)) assetFiles.add(asset);
     screens.push(screen);
   }
 
@@ -829,9 +838,20 @@ function analyzeProject(root, contract, ir) {
 
   const flows = checkFlows(readFlows(projectDir, contract), projectDir, errors);
 
+  // `asset.contents` is absolute and may be the real path (e.g. /private/var vs /var on
+  // macOS), so fall back to a realpath comparison before reporting a path outside the project.
+  const assetRel = (full) => {
+    const relative = rel(projectDir, full);
+    if (!relative.startsWith("..")) return relative;
+    try {
+      return rel(fs.realpathSync(projectDir), fs.realpathSync(full));
+    } catch {
+      return relative;
+    }
+  };
   const assets = [...assetFiles].sort().map((full) => {
     const bytes = fs.readFileSync(full);
-    return { path: rel(projectDir, full), bytes: bytes.length, sha256: sha256(bytes) };
+    return { path: assetRel(full), bytes: bytes.length, sha256: sha256(bytes) };
   });
 
   const artifacts = {
@@ -839,14 +859,14 @@ function analyzeProject(root, contract, ir) {
       schema: 1,
       generatedBy: MARK,
       styles: ir.type,
-      usages: screens.flatMap((screen) => screen.text.map((use) => ({ screen: screen.file, ...use }))),
+      usages: screens.flatMap((screen) => screen.text.map((use) => ({ screen: screen.id, ...use }))),
     },
     effects: {
       schema: 1,
       generatedBy: MARK,
       screens: Object.fromEntries(
         screens.map((screen) => [
-          screen.file,
+          screen.id,
           screen.effects.map((layer) => ({
             ref: layer.ref,
             nsh: nshStyle(layer, colorCss),
@@ -855,7 +875,7 @@ function analyzeProject(root, contract, ir) {
               shadows: layer.shadows.length,
               filters: layer.filters.map((filter) => filter.type),
               blendMode: layer.blendMode,
-              cornerRadius: layer.cornerRadius?.value ?? null,
+              cornerRadius: layer.cornerRadius?.value ?? layer.cornerRadius ?? null,
             },
           })),
         ]),
@@ -866,7 +886,7 @@ function analyzeProject(root, contract, ir) {
       generatedBy: MARK,
       screens: Object.fromEntries(
         screens.map((screen) => [
-          screen.file,
+          screen.id,
           {
             root: screen.sizes[0] ?? null,
             frames: screen.layout.length,
@@ -885,7 +905,7 @@ function analyzeProject(root, contract, ir) {
       generatedBy: MARK,
       instances: screens.flatMap((screen) =>
         screen.instances.map((instance) => ({
-          screen: screen.file,
+          screen: screen.id,
           ref: instance.ref,
           component: rel(projectDir, path.normalize(instance.file ?? "")),
           symbol: instance.symbol,
@@ -1391,15 +1411,30 @@ function cmdWhoUses(planned, role) {
   return EXIT.OK;
 }
 
+/** `--ref` in the position Elyx expects, only when the entry selects one. */
+function refArgs(args, ref) {
+  return ref ? [...args, "--ref", ref] : args;
+}
+
+/**
+ * A filesystem-safe baseline name. A plain file entry keeps the name it always had;
+ * a `--ref` entry uses its `label || ref || file` key so two refs never collide.
+ */
+function screenName(parsed) {
+  if (!parsed.ref) return path.basename(parsed.file).replace(/\.elyx$/, "");
+  return parsed.key.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "screen";
+}
+
 function cmdRender(planned, screen) {
   const projectDir = path.resolve(planned.root, planned.contract.elyx.project);
-  const file = screen ?? planned.contract.elyx.screens?.[0];
-  if (!file) throw policy("no screen to render");
+  const raw = screen ?? planned.contract.elyx.screens?.[0];
+  const parsed = parseScreenEntry(raw);
+  if (!parsed.file) throw policy("no screen to render");
+  const file = projectRelativeFile(parsed.file, planned.contract.elyx.project);
   const outDir = path.join(planned.root, ".design-cache");
   fs.mkdirSync(outDir, { recursive: true });
-  const name = path.basename(file).replace(/\.elyx$/, "");
-  const target = path.join(outDir, `${name}.png`);
-  const run = spawnSync("elyx", ["render", file, "-o", target], { cwd: projectDir, encoding: "utf8" });
+  const target = path.join(outDir, `${screenName(parsed)}.png`);
+  const run = spawnSync("elyx", refArgs(["render", file], parsed.ref).concat(["-o", target]), { cwd: projectDir, encoding: "utf8" });
   if (run.status !== 0) throw env(`elyx render failed`, [`${run.stdout || ""}${run.stderr || ""}`.trim()]);
   console.log(target);
   return EXIT.OK;
@@ -1424,7 +1459,8 @@ function cmdBaseline(planned, args) {
     for (const name of Object.keys(index.baselines)) {
       const entry = index.baselines[name];
       const target = path.join(tmp, `${name}.png`);
-      const run = spawnSync("elyx", ["render", entry.source, "-o", target], { cwd: path.resolve(root, contract.elyx.project), encoding: "utf8" });
+      const source = projectRelativeFile(entry.source, contract.elyx.project);
+      const run = spawnSync("elyx", refArgs(["render", source], entry.ref).concat(["-o", target]), { cwd: path.resolve(root, contract.elyx.project), encoding: "utf8" });
       if (run.status !== 0) throw env(`elyx render failed for ${entry.source}`);
       const bytes = fs.readFileSync(target);
       const hash = sha256(bytes);
@@ -1437,13 +1473,22 @@ function cmdBaseline(planned, args) {
 
   fs.mkdirSync(dir, { recursive: true });
   const baselines = {};
-  for (const screen of screens) {
-    const name = path.basename(screen).replace(/\.elyx$/, "");
+  for (const entry of screens) {
+    const parsed = parseScreenEntry(entry);
+    const file = projectRelativeFile(parsed.file, contract.elyx.project);
+    const name = screenName(parsed);
     const target = path.join(dir, `${name}.png`);
-    const run = spawnSync("elyx", ["render", screen, "-o", target], { cwd: path.resolve(root, contract.elyx.project), encoding: "utf8" });
-    if (run.status !== 0) throw env(`elyx render failed for ${screen}`, [`${run.stdout || ""}${run.stderr || ""}`.trim()]);
+    const run = spawnSync("elyx", refArgs(["render", file], parsed.ref).concat(["-o", target]), { cwd: path.resolve(root, contract.elyx.project), encoding: "utf8" });
+    if (run.status !== 0) throw env(`elyx render failed for ${parsed.key}`, [`${run.stdout || ""}${run.stderr || ""}`.trim()]);
     const bytes = fs.readFileSync(target);
-    baselines[name] = { source: screen, file: path.basename(target), bytes: bytes.length, sha256: sha256(bytes), elyx: planned.elyxVersion };
+    baselines[name] = {
+      source: file,
+      ...(parsed.ref ? { ref: parsed.ref } : {}),
+      file: path.basename(target),
+      bytes: bytes.length,
+      sha256: sha256(bytes),
+      elyx: planned.elyxVersion,
+    };
   }
   const index = { schema: 1, generator: GENERATOR, platform: process.platform, baselines };
   writeAtomic(indexFile, `${JSON.stringify(index, null, 2)}\n`);
