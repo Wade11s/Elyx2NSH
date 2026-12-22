@@ -468,3 +468,67 @@ test("the README documents an install path that exists", () => {
   assert.doesNotMatch(readme, /npm i -D elyx2nsh\b/);
   assert.match(readme, /npx elyx2nsh sync/);
 });
+
+test("packageTypeFiles reads real NSH flat .d.ts files and flat + directory hybrids", () => {
+  const dir = project(
+    baseFiles({
+      "app/nsh.json": {
+        name: "app",
+        id: "com.example.app",
+        version: "1.0.0",
+        dependencies: { "nsh-longbridge": "1.0.0", "nsh-icon-lucide": "1.0.0" },
+      },
+      // Real NSH output: single-file nshm lands at types/<pkg>.d.ts with no directory.
+      "app/.nsh/types/nsh-longbridge.d.ts":
+        "export declare function Button(props: unknown): unknown;\nexport declare function Badge(props: unknown): unknown;\n",
+      // Real NSH hybrid: flat barrel holds exports; directory only holds native declarations.
+      "app/.nsh/types/nsh-icon-lucide.d.ts": "export declare const Search: string;\n",
+      "app/.nsh/types/nsh-icon-lucide/native.d.ts": "export declare function registerIcon(): void;\n",
+      "design/contract.json": contract({
+        components: [
+          {
+            elyx: "button",
+            package: "nsh-longbridge",
+            export: "Button",
+            library: "nsh-longbridge",
+            variants: [],
+          },
+          {
+            elyx: "badge",
+            package: "nsh-longbridge",
+            export: "Badge",
+            library: "nsh-longbridge",
+            variants: [],
+          },
+          {
+            elyx: "searchIcon",
+            package: "nsh-icon-lucide",
+            export: "Search",
+            library: "nsh-icon-lucide",
+            variants: [],
+          },
+        ],
+      }),
+    }),
+  );
+
+  const sync = run(["sync"], dir);
+  assert.equal(sync.code, 0, sync.out);
+  const ok = run(["check"], dir);
+  assert.equal(ok.code, 0, ok.out);
+  assert.ok(!ok.out.includes("no .nsh/types declarations"), ok.out);
+
+  // Export verification actually runs against the flat declarations: a missing symbol is an error, not a skipped check.
+  const c = json(dir, "design/contract.json");
+  c.components.push({
+    elyx: "notThere",
+    package: "nsh-longbridge",
+    export: "NotExportedAnywhere",
+    library: "nsh-longbridge",
+    variants: [],
+  });
+  fs.writeFileSync(path.join(dir, "design/contract.json"), `${JSON.stringify(c, null, 2)}\n`);
+  const bad = run(["check"], dir);
+  assert.equal(bad.code, 2, bad.out);
+  assert.match(bad.out, /whose declarations do not export NotExportedAnywhere/);
+});

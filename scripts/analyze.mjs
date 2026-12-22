@@ -344,9 +344,16 @@ function walkFiles(dir, filter, out = []) {
 
 /** `.nsh/types` declarations for an installed package, if the app has generated them. */
 export function packageTypeFiles(appDir, packageName) {
-  const dir = path.join(appDir, ".nsh", "types", ...String(packageName).split("/"));
-  if (!fs.existsSync(dir)) return null;
-  const files = walkFiles(dir, (file) => file.endsWith(".d.ts"));
+  // NSH writes either a single flat declaration file (`types/<pkg>.d.ts`, e.g. nsh-longbridge)
+  // or both a flat barrel and a directory (`types/nsh-icon-lucide.d.ts` + `types/nsh-icon-lucide/native.d.ts`).
+  // Scan both so package export verification reads every declaration NSH emits.
+  const base = path.join(appDir, ".nsh", "types", ...String(packageName).split("/"));
+  const files = [];
+  const flat = `${base}.d.ts`;
+  if (fs.existsSync(flat) && fs.statSync(flat).isFile()) files.push(flat);
+  if (fs.existsSync(base) && fs.statSync(base).isDirectory()) {
+    files.push(...walkFiles(base, (file) => file.endsWith(".d.ts")));
+  }
   return files.length ? files : null;
 }
 
