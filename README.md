@@ -100,6 +100,23 @@ maintainable rather than magic.
 4. **An effect**: if `contract.json` lists it as forbidden, do not draw it in Elyx; the
    runtime cannot express it (see [`docs/nsh-without-react.html`](docs/nsh-without-react.html)).
 
+Optional contract keys beyond the starter template:
+
+- `appDir` — the NSH app `impl` paths and reference checks resolve against (`init --app` sets it;
+  otherwise it is the parent of the first `outputs.nshTheme` entry). A `./`-prefixed `impl`
+  resolves against the repository root instead.
+- `theme.tokens` — non-color NSH tokens: literal strings/numbers (`"spacing": "8"`, `"duration": 150`),
+  `{ "ref": "radius.md" }` / `{ "ref": "space.2" }`, or `{ "light": ..., "dark": ... }`. They land in
+  `nsh.json` `theme.cssVars` (after the defaults, so they can override `radius-sm` and friends).
+- `theme.type.<name>.letterSpacing` — `"9%"`, `"-2.5%"` or a number of points; resolved per preset and
+  compared against the design's tracking with a 0.05pt tolerance.
+- `components[].package` / `export` / `variantProps` — describe a library component (`nsh-longbridge`)
+  or a `.tsx` code component instead of a local wrapper; the package must be in the app's
+  `nsh.json` dependencies, and `.nsh/types` declarations are checked when present.
+- `fontFiles` — `[{ "path": "assets/fonts/Inter-Regular.woff2", "weight": 400, "role": "font-sans" }]`
+  (path relative to `appDir`). `sync` verifies them and writes `fonts.generated.ts` with the
+  side-effect imports to load at the app entry.
+
 ## What is deliberately not here
 
 - No runtime bridge: NSH never reads `.elyx`, and no `.elyx` parser is reimplemented.

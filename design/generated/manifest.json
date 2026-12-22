@@ -5,23 +5,23 @@
     "name": "design",
     "version": "1.0.0"
   },
-  "hash": "73e11984f66205715660ae02f5ac5f11ffaf69300063aa438fcfe8a8ad49f0b0",
+  "hash": "85f1e7ecbf830146d33f9b62d0c256770c07c018013319f141f9822d73b2e2c5",
   "files": [
     {
       "path": "design/generated/theme.json",
-      "sha256": "b7796b161b81e301dc1c2f8eb9e2e0a261de88742fd042008de6f691d827997c"
+      "sha256": "f20bd5d43e3209af46deea13c89f39a278d6d9420a54ce72c33dbadada32a3b0"
     },
     {
       "path": "design/generated/tokens.css",
-      "sha256": "668267b7eb179bd04bc665d1d4fef75f6cf0e63f0263197cfc548b7b2c472f9f"
+      "sha256": "c1cfff25179c24c03abfe3f29665d199fc234f6fb32a73b1e3804b48901b0805"
     },
     {
       "path": "design/generated/DESIGN.generated.md",
-      "sha256": "6d61fe9fe4366bfb39fb466ba7dad9d7d354939b5005b29546addd54366c3b4d"
+      "sha256": "401236d7251bca2b32794e0aa58b20594030c2a5daecd9346bfcaad219840801"
     },
     {
       "path": "design/generated/typography.json",
-      "sha256": "d4432822ca6a402e0c488c0bed4e3fea0c96c6e4988dc37cc3ec34a3a0bb5e91"
+      "sha256": "f54cb9ec2eea1047f864e1ee341fa71350e54bcef1745e9a2e09920dd5d4ff22"
     },
     {
       "path": "design/generated/effects.json",
@@ -57,15 +57,19 @@
     },
     {
       "path": "app/src/theme.generated.ts",
-      "sha256": "03842dd7e8945cdb5ebf563b0d6b721041f4f5c31dd8bcee83110b9c99d1b1d5"
+      "sha256": "c7e9a8f83ce50ba0fcbc2866949f036554d8bae0eaded6bba0d9ab2cf1019390"
+    },
+    {
+      "path": "app/src/fonts.generated.ts",
+      "sha256": "6be7dc443044d550fc122ffb6a9df760a04831688eeca2800b4ca12e8bf6d651"
     },
     {
       "path": "app-rs/src/theme_generated.rs",
-      "sha256": "601cee56f6c7120681152562eb79c5d5257f103ba599bb17dc9c3b91f585e96a"
+      "sha256": "2f5bc65ae9927a599c924287df198685182b89c1883c857ad63066a10660a02e"
     },
     {
       "path": "design/generated/registry.json",
-      "sha256": "8c4d8b4d5248567dad06b5c423a554f56a03afac003e8e2f4450c4ece85e2ced"
+      "sha256": "379bda491efe9c5653e7127d482ce654520934cbd9ae65ff70a7c3a9626bb10b"
     }
   ]
 }

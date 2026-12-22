@@ -183,6 +183,26 @@ test("a class that is not a role is a reference error", () => {
   assert.match(out, /references "bg-nope", which is not a token or role/);
 });
 
+test("border side shorthands and text-size theme/type roles are not flagged as unknown colors", () => {
+  const dir = fixture((d) => {
+    editJson(d, "design/contract.json", (c) => {
+      c.theme.tokens = { ...(c.theme.tokens ?? {}), "text-control": "13px" };
+    });
+    run(["sync"], d);
+    fs.appendFileSync(
+      path.join(d, "app/src/ui/card.tsx"),
+      '\nexport const layout = "border-t border-b border-l border-r border-x border-y text-control text-body bg-primary text-foreground";\n',
+    );
+  });
+  const ok = run(["check"], dir);
+  assert.equal(ok.code, 0, ok.out);
+
+  fs.appendFileSync(path.join(dir, "app/src/ui/card.tsx"), '\nexport const brokenBorder = "border-unknownhue";\n');
+  const bad = run(["check"], dir);
+  assert.equal(bad.code, 2, bad.out);
+  assert.match(bad.out, /references "border-unknownhue", which is not a token or role/);
+});
+
 test("a variant the design does not have is a reference error", () => {
   const dir = fixture((d) =>
     editJson(d, "design/contract.json", (contract) => {

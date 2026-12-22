@@ -13,7 +13,7 @@
       "tokens/font.elyx",
       "tokens/type.elyx"
     ],
-    "hash": "73e11984f66205715660ae02f5ac5f11ffaf69300063aa438fcfe8a8ad49f0b0"
+    "hash": "85f1e7ecbf830146d33f9b62d0c256770c07c018013319f141f9822d73b2e2c5"
   },
   "colors": {
     "background": {
@@ -121,33 +121,75 @@
       "size": 28,
       "weight": 600,
       "lineHeight": 1.2,
+      "letterSpacing": null,
+      "style": {
+        "fontSize": 28,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      },
       "className": "text-[28px] font-semibold leading-[1.2]"
     },
     "title": {
       "size": 16,
       "weight": 600,
       "lineHeight": 1.4,
+      "letterSpacing": null,
+      "style": {
+        "fontSize": 16,
+        "fontWeight": 600,
+        "lineHeight": 1.4
+      },
       "className": "text-[16px] font-semibold leading-[1.4]"
     },
     "body": {
       "size": 14,
       "weight": 400,
       "lineHeight": 1.5,
+      "letterSpacing": null,
+      "style": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "lineHeight": 1.5
+      },
       "className": "text-[14px] font-normal leading-[1.5]"
     },
     "label": {
       "size": 14,
       "weight": 600,
       "lineHeight": 1.5,
+      "letterSpacing": null,
+      "style": {
+        "fontSize": 14,
+        "fontWeight": 600,
+        "lineHeight": 1.5
+      },
       "className": "text-[14px] font-semibold leading-[1.5]"
     },
     "caption": {
       "size": 14,
       "weight": 400,
       "lineHeight": 1.5,
+      "letterSpacing": null,
+      "style": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "lineHeight": 1.5
+      },
       "className": "text-[14px] font-normal leading-[1.5]"
     }
   },
+  "fontFiles": [
+    {
+      "path": "assets/fonts/Inter-Regular.woff2",
+      "weight": 400,
+      "role": "font-sans"
+    },
+    {
+      "path": "assets/fonts/Inter-SemiBold.woff2",
+      "weight": 600,
+      "role": "font-sans"
+    }
+  ],
   "effects": {
     "allowed": [
       "fill (solid, linear/radial/conic gradient, image)",
