@@ -1183,6 +1183,12 @@ function policyChecks(planned) {
 
 
   // Components: Elyx side (or package) and implementation side.
+  const declaredVariantsByFile = new Map();
+  for (const entry of contract.components ?? []) {
+    if (!entry.file) continue;
+    if (!declaredVariantsByFile.has(entry.file)) declaredVariantsByFile.set(entry.file, new Set());
+    for (const v of entry.variants ?? []) declaredVariantsByFile.get(entry.file).add(v);
+  }
   for (const component of contract.components ?? []) {
     const codeComponent = /\.(tsx?|jsx?)$/.test(component.file ?? "");
     const exportName = component.export ?? component.elyx;
@@ -1217,7 +1223,8 @@ function policyChecks(planned) {
       for (const variant of component.variants ?? []) {
         if (!found.includes(variant)) errors.push(`component "${component.elyx}" has no variant "${variant}" in ${component.file}`);
       }
-      const extra = found.filter((v) => !(component.variants ?? []).includes(v) && v !== "base");
+      const declaredForFile = declaredVariantsByFile.get(component.file) ?? new Set(component.variants ?? []);
+      const extra = found.filter((v) => !declaredForFile.has(v) && v !== "base");
       if (extra.length) warnings.push(`component "${component.elyx}" has variants not in the registry: ${extra.join(", ")}`);
     }
 
@@ -1284,10 +1291,14 @@ function sourceRoots(root, contract) {
 
 function referenceChecks(planned) {
   const { root, contract, ir } = planned;
+  const themeTokenKeys = Object.keys(ir.tokens?.theme ?? {});
   const roles = new Set([
     ...Object.keys(ir.colors),
     ...Object.keys(ir.fonts ?? {}),
-    ...Object.keys(ir.tokens?.theme ?? {}),
+    ...Object.keys(ir.type ?? {}),
+    ...themeTokenKeys,
+    // A cssVars.theme token named `text-control` backs Tailwind class `text-control` (reference `control`).
+    ...themeTokenKeys.filter((key) => key.startsWith("text-")).map((key) => key.slice("text-".length)),
     ...Object.keys(ir.tokens?.light ?? {}),
     ...Object.keys(ir.tokens?.dark ?? {}),
     "radius",
@@ -1319,7 +1330,11 @@ function referenceChecks(planned) {
       if (/\d/.test(name)) return;
       errors.push(`${rel(root, file)} references ${how}, which is not a token or role in the contract`);
     };
-    for (const match of source.matchAll(utility)) report(match[1], `"${match[0]}"`);
+    for (const match of source.matchAll(utility)) {
+      // Directional border side/width shorthands (`border-b`, `border-l`, …) are not color tokens.
+      if (match[0].startsWith("border-") && ["t", "b", "l", "r", "x", "y", "s", "e"].includes(match[1])) continue;
+      report(match[1], `"${match[0]}"`);
+    }
     for (const match of source.matchAll(tokenCall)) report(match[1], `token("${match[1]}")`);
     for (const match of source.matchAll(rustTheme)) report(match[1], `theme().${match[1]}`);
   }

@@ -367,21 +367,33 @@ export function checkInstances(screen, contract, projectDir, errors, warnings, r
   };
   // A registered component answers to its Elyx file and to its TSX implementation,
   // so an Elyx code component instance resolves like a `.elyx` one.
-  const registry = new Map();
+  const byFile = new Map();
+  const byImpl = new Map();
   for (const component of contract.components ?? []) {
-    if (component.file) registry.set(real(path.join(projectDir, component.file)), component);
+    if (component.file) {
+      const key = real(path.join(projectDir, component.file));
+      if (!byFile.has(key)) byFile.set(key, []);
+      byFile.get(key).push(component);
+    }
     const impl = componentImplPath(root, contract, component);
-    if (impl) registry.set(real(impl), component);
+    if (impl) byImpl.set(real(impl), component);
   }
   for (const instance of screen.instances) {
     const file = real(instance.file ?? "");
-    const component = registry.get(file);
-    if (!component) {
+    // A single `.elyx` file can define several local base components; registry entries
+    // with distinct `elyx` symbols may share `file` and resolve by symbol.
+    const candidates = byImpl.has(file) ? [byImpl.get(file)] : (byFile.get(file) ?? []);
+    if (!candidates.length) {
       errors.push(`${screen.file}: "${instance.ref}" instantiates ${path.relative(projectDir, file)}, which is not in the component registry`);
       continue;
     }
+    const matched = candidates.find((entry) => {
+      const sym = entry.export ?? entry.elyx;
+      return Boolean(instance.symbol) && (instance.symbol === entry.elyx || instance.symbol === sym);
+    });
+    const component = matched ?? candidates[0];
     const symbol = component.export ?? component.elyx;
-    if (instance.symbol && instance.symbol !== symbol && instance.symbol !== component.elyx && instance.symbol !== "base") {
+    if (!matched && instance.symbol && instance.symbol !== symbol && instance.symbol !== component.elyx && instance.symbol !== "base") {
       warnings.push(`${screen.file}: "${instance.ref}" instantiates ${instance.symbol} from ${component.elyx}, which maps to ${symbol}`);
     }
     if (instance.variant && !component.variants.includes(instance.variant) && instance.variant !== "base") {

@@ -532,3 +532,70 @@ test("packageTypeFiles reads real NSH flat .d.ts files and flat + directory hybr
   assert.equal(bad.code, 2, bad.out);
   assert.match(bad.out, /whose declarations do not export NotExportedAnywhere/);
 });
+
+test("multiple component symbols in one .elyx file resolve per symbol without false warnings", () => {
+  const dir = project(
+    baseFiles({
+      "design/components/Widgets.elyx": `export rowA = frame {
+  width: 100px,
+  height: 40px
+}
+
+export rowB = frame {
+  width: 120px,
+  height: 40px
+}
+
+rowAActive = frame : rowA {
+  fill: #000000
+}
+
+rowBActive = frame : rowB {
+  fill: #FFFFFF
+}
+`,
+      "app/src/ui/row-a.tsx": "export function RowAView() { return null; }\n",
+      "app/src/ui/row-b.tsx": "export function RowBView() { return null; }\n",
+      "design/contract.json": contract({
+        components: [
+          { elyx: "rowA", file: "components/Widgets.elyx", impl: "src/ui/row-a.tsx", export: "RowAView", variants: ["rowAActive"] },
+          { elyx: "rowB", file: "components/Widgets.elyx", impl: "src/ui/row-b.tsx", export: "RowBView", variants: ["rowBActive"] },
+        ],
+      }),
+    }),
+  );
+
+  const sync = run(["sync"], dir);
+  assert.equal(sync.code, 0, sync.out);
+  const check = run(["check"], dir);
+  assert.equal(check.code, 0, check.out);
+  assert.ok(!check.out.includes("variants not in the registry"), check.out);
+
+  const c = json(dir, "design/contract.json");
+  const screen = {
+    file: "screens/Test.elyx",
+    instances: [
+      { ref: "a1", file: path.join(dir, "design/components/Widgets.elyx"), symbol: "rowA", variant: "rowAActive" },
+      { ref: "b1", file: path.join(dir, "design/components/Widgets.elyx"), symbol: "rowB", variant: "rowBActive" },
+      { ref: "b2", file: path.join(dir, "design/components/Widgets.elyx"), symbol: "rowB", variant: null },
+    ],
+  };
+  const errors = [], warnings = [];
+  checkInstances(screen, c, path.join(dir, "design"), errors, warnings, dir);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(warnings, []);
+
+  const badScreen = {
+    file: "screens/Test.elyx",
+    instances: [
+      { ref: "u1", file: path.join(dir, "design/components/Widgets.elyx"), symbol: "unlistedLocal", variant: null },
+      { ref: "b3", file: path.join(dir, "design/components/Widgets.elyx"), symbol: "rowB", variant: "rowATypoVariant" },
+    ],
+  };
+  const errors2 = [], warnings2 = [];
+  checkInstances(badScreen, c, path.join(dir, "design"), errors2, warnings2, dir);
+  assert.equal(warnings2.length, 1, warnings2.join("\n"));
+  assert.match(warnings2[0], /instantiates unlistedLocal/);
+  assert.equal(errors2.length, 1, errors2.join("\n"));
+  assert.match(errors2[0], /uses variant "rowATypoVariant"/);
+});
