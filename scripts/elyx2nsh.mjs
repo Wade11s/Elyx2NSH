@@ -31,11 +31,17 @@ import {
   checkInstances,
   checkLayout,
   checkTypography,
+  componentAppDir,
+  componentImplPath,
+  defaultAppDir,
+  exportsSymbol,
   nshStyle,
+  packageTypeFiles,
   parseScreenEntry,
   projectRelativeFile,
   readFlows,
   readScreen,
+  trackingPoints,
 } from "./analyze.mjs";
 
 const EXIT = { OK: 0, DRIFT: 1, POLICY: 2, ENV: 3 };
@@ -455,10 +461,18 @@ function buildIR(root, contract, tokens, elyxVersion) {
     if (!weightClasses[weight]) throw policy(`type "${name}" weight ${weight} is not a CSS weight`);
     const sizeRounded = Math.round(size * 100) / 100;
     const lineRounded = lineHeight == null ? null : Math.round(lineHeight * 100) / 100;
+    const letterSpacing = resolveTracking(style.letterSpacing, sizeRounded, name);
     type[name] = {
       size: sizeRounded,
       weight,
       lineHeight: lineRounded,
+      letterSpacing,
+      style: {
+        fontSize: sizeRounded,
+        fontWeight: weight,
+        ...(lineRounded == null ? {} : { lineHeight: lineRounded }),
+        ...(letterSpacing == null ? {} : { letterSpacing }),
+      },
       className: lineRounded == null ? `text-[${sizeRounded}px] ${weightClasses[weight]}` : `text-[${sizeRounded}px] ${weightClasses[weight]} leading-[${lineRounded}]`,
     };
   }
@@ -468,6 +482,13 @@ function buildIR(root, contract, tokens, elyxVersion) {
     return !hex.has(name);
   });
 
+  const tokenValues = resolveThemeTokens(contract, radius, space);
+  const hasTokens = [tokenValues.theme, tokenValues.light, tokenValues.dark].some((group) => Object.keys(group).length > 0);
+  const fontFiles = resolveFontFiles(contract);
+  const hashInput = { colors, radius, space, fonts, type };
+  if (hasTokens) hashInput.tokens = tokenValues;
+  if (fontFiles.length) hashInput.fontFiles = fontFiles;
+
   const ir = {
     schema: 1,
     generatedBy: MARK,
@@ -475,17 +496,56 @@ function buildIR(root, contract, tokens, elyxVersion) {
     source: {
       elyx: elyxVersion,
       tokens: contract.elyx.tokenFiles,
-      hash: sha256(canonical({ colors, radius, space, fonts, type })),
+      hash: sha256(canonical(hashInput)),
     },
     colors,
     radius,
     space,
     fonts,
     type,
+    ...(hasTokens ? { tokens: tokenValues } : {}),
+    ...(fontFiles.length ? { fontFiles } : {}),
     effects: contract.effects,
     components: contract.components ?? [],
   };
   return { ir, warnings, unmapped };
+}
+
+/**
+ * Non-color theme tokens: what NSH / nsh-longbridge seeds its look from.
+ * A value is a literal string/number, `{ "ref": "radius.md" }` / `{ "ref": "space.2" }`,
+ * or `{ "light": ..., "dark": ... }` for a contextual token.
+ */
+function resolveThemeTokens(contract, radius, space) {
+  const result = { theme: {}, light: {}, dark: {} };
+  const valueOf = (value, what) => {
+    if (typeof value === "string" || typeof value === "number") return String(value);
+    if (value && typeof value === "object" && typeof value.ref === "string") {
+      const [group, key] = value.ref.split(".");
+      const source = group === "radius" ? radius : group === "space" ? space : null;
+      const resolved = source?.[key];
+      if (typeof resolved !== "number") throw policy(`theme token "${what}" refs "${value.ref}", which the contract does not resolve`);
+      return `${resolved}px`;
+    }
+    return null;
+  };
+
+  for (const [name, value] of Object.entries(contract.theme.tokens ?? {})) {
+    const contextual = value && typeof value === "object" && ("light" in value || "dark" in value);
+    if (contextual) {
+      for (const side of ["light", "dark"]) {
+        if (!(side in value)) continue;
+        const resolved = valueOf(value[side], `${name}.${side}`);
+        if (resolved == null) throw policy(`theme token "${name}.${side}" must be a string, a number, or { "ref": "radius.key" }`);
+        result[side][name] = resolved;
+      }
+      continue;
+    }
+    const resolved = valueOf(value, name);
+    if (resolved == null) throw policy(`theme token "${name}" must be a string, a number, { "ref": ... } or { "light", "dark" }`);
+    result.theme[name] = resolved;
+  }
+  return result;
 }
 
 function resolveNumber(numbers, tokenPath, what) {
@@ -493,6 +553,26 @@ function resolveNumber(numbers, tokenPath, what) {
   if (value === undefined) throw policy(`${what} points at "${tokenPath}", which the Elyx tokens do not export`);
   if (typeof value !== "number") throw policy(`${what} ("${tokenPath}") is not a number`);
   return value;
+}
+
+/** Tracking in NSH points: a number, `"1.2px"`, or a percentage of the font size (`"9%"`). */
+function resolveTracking(value, size, what) {
+  if (value == null) return null;
+  const text = typeof value === "number" ? String(value) : String(value).trim();
+  const amount = parseFloat(text);
+  if (!Number.isFinite(amount)) throw policy(`type "${what}" letterSpacing ${JSON.stringify(value)} is not a number or a CSS length`);
+  const points = text.endsWith("%") ? (size * amount) / 100 : text.endsWith("em") ? size * amount : amount;
+  return Math.round(points * 1000) / 1000;
+}
+
+/** Bundled font files: path relative to the app dir, weight, and the font role they register. */
+function resolveFontFiles(contract) {
+  return (contract.fontFiles ?? []).map((entry) => {
+    if (!entry?.path) throw policy("contract.fontFiles entries need a `path` relative to the app dir");
+    const weight = Number(entry.weight ?? 400);
+    if (!Number.isFinite(weight)) throw policy(`font file "${entry.path}" has a non-numeric weight`);
+    return { path: posix(String(entry.path)), weight, ...(entry.role ? { role: String(entry.role) } : {}) };
+  });
 }
 
 /* ------------------------------------------------------------------ emitters */
@@ -512,8 +592,12 @@ function emitTS(ir) {
   const space = Object.entries(ir.space).map(([k, v]) => `    ${JSON.stringify(k)}: ${v},`).join("\n");
   const fonts = Object.entries(ir.fonts ?? {}).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join("\n");
   const type = Object.entries(ir.type ?? {})
-    .map(([k, v]) => `    ${JSON.stringify(k)}: { size: ${v.size}, weight: ${v.weight}, lineHeight: ${v.lineHeight == null ? "null" : v.lineHeight}, className: ${JSON.stringify(v.className)} },`)
+    .map(
+      ([k, v]) =>
+        `    ${JSON.stringify(k)}: { size: ${v.size}, weight: ${v.weight}, lineHeight: ${v.lineHeight == null ? "null" : v.lineHeight}, letterSpacing: ${v.letterSpacing == null ? "null" : v.letterSpacing}, style: ${JSON.stringify(v.style)}, className: ${JSON.stringify(v.className)} },`,
+    )
     .join("\n");
+  const tokens = ir.tokens ? `\nexport const tokens = ${JSON.stringify(ir.tokens, null, 2)} as const;\n` : "";
   return `${HEADER("//")}// Source: design/contract.json + design/tokens/*.elyx (elyx ${ir.source.elyx})
 import { token } from "nsh";
 
@@ -534,13 +618,32 @@ ${fonts}
 ${type}
   },
 } as const;
-
+${tokens}
 export type ColorRole = keyof typeof theme.colors;
 
 /** A semantic color role, typed: a misspelled name fails \`nsh check\`. */
 export function color(role: ColorRole) {
   return token(role as Parameters<typeof token>[0]);
 }
+`;
+}
+
+/** Side-effect imports so NSH registers each bundled font when the module loads. */
+function emitFonts(root, contract, ir, fontsPath) {
+  const appDir = path.resolve(root, contract.appDir ?? defaultAppDir(contract));
+  const dir = path.dirname(fontsPath);
+  const imports = ir.fontFiles
+    .map(({ path: file }) => {
+      let relative = posix(path.relative(dir, path.resolve(appDir, file)));
+      if (!relative.startsWith(".")) relative = `./${relative}`;
+      return `import ${JSON.stringify(relative)};`;
+    })
+    .join("\n");
+  return `${HEADER("//")}// Source: design/contract.json fontFiles (elyx ${ir.source.elyx})
+// Imported for their side effect: NSH registers the family when the module loads.
+${imports}
+
+export const fontFiles = ${JSON.stringify(ir.fontFiles, null, 2)} as const;
 `;
 }
 
@@ -570,8 +673,11 @@ function emitRust(ir) {
       `pub const TEXT_${SCREAMING(k)}_WEIGHT: u16 = ${v.weight};`,
       // A natural line height has no constant: the platform's own leading applies.
       ...(v.lineHeight == null ? [] : [`pub const TEXT_${SCREAMING(k)}_LINE_HEIGHT: f32 = ${v.lineHeight.toFixed(2)};`]),
+      ...(v.letterSpacing == null ? [] : [`pub const TEXT_${SCREAMING(k)}_LETTER_SPACING: f32 = ${v.letterSpacing.toFixed(3)};`]),
     ])
     .join("\n");
+  // Custom token names are not Rust identifiers, so they travel as JSON.
+  const tokens = ir.tokens ? `\n/// Non-color theme tokens (theme, light, dark) as JSON.\npub const THEME_TOKENS_JSON: &str = ${JSON.stringify(JSON.stringify(ir.tokens))};\n` : "";
   return `${HEADER("//")}// Source: design/contract.json + design/tokens/*.elyx (elyx ${ir.source.elyx})
 // Colors are 0xRRGGBBAA.
 #![allow(dead_code)]
@@ -587,7 +693,7 @@ ${consts("dark")}
 ${radius}
 ${space}
 ${fonts}
-
+${tokens}
 // Type ramp: px size, CSS weight, line-height multiple.
 ${type}
 
@@ -605,19 +711,25 @@ function emitCSS(ir) {
   const radius = Object.entries(ir.radius).map(([k, v]) => `  --radius${k === "base" ? "" : `-${k}`}: ${v}px;`).join("\n");
   const fonts = Object.entries(ir.fonts ?? {}).map(([k, v]) => `  --${k}: ${v};`).join("\n");
   const type = Object.entries(ir.type ?? {})
-    .map(([k, v]) => `  --text-${k}-size: ${v.size}px; --text-${k}-line-height: ${v.lineHeight == null ? "normal" : v.lineHeight}; --text-${k}-weight: ${v.weight};`)
+    .map(
+      ([k, v]) =>
+        `  --text-${k}-size: ${v.size}px; --text-${k}-line-height: ${v.lineHeight == null ? "normal" : v.lineHeight}; --text-${k}-weight: ${v.weight};${v.letterSpacing == null ? "" : ` --text-${k}-letter-spacing: ${v.letterSpacing}pt;`}`,
+    )
     .join("\n");
+  const tokenVars = (group) => Object.entries(group ?? {}).map(([k, v]) => `  --${k}: ${v};`).join("\n");
+  const tokens = ir.tokens ? `\n${[tokenVars(ir.tokens.theme), tokenVars(ir.tokens.light)].filter(Boolean).join("\n")}` : "";
+  const darkTokens = ir.tokens ? tokenVars(ir.tokens.dark) : "";
   return `${HEADER("/*")}   Source: design/tokens/*.elyx (elyx ${ir.source.elyx}) */
 
 :root {
 ${block("light")}
 ${radius}
-${fonts}
+${fonts}${tokens}
 ${type}
 }
 
 .dark {
-${block("dark")}
+${block("dark")}${darkTokens ? `\n${darkTokens}` : ""}
 }
 `;
 }
@@ -630,6 +742,11 @@ function emitDesignDoc(ir, contract, analysis) {
   const radius = Object.entries(ir.radius).map(([k, v]) => `- \`${k}\`: ${v}px`).join("\n");
   const space = Object.entries(ir.space).map(([k, v]) => `- \`${k}\`: ${v}px`).join("\n");
   const fonts = Object.entries(ir.fonts ?? {}).map(([k, v]) => `- \`${k}\`: ${v}`).join("\n");
+  const fontFiles = (ir.fontFiles ?? []).map((file) => `- \`${file.path}\` — weight ${file.weight}${file.role ? ` (\`${file.role}\`)` : ""}`).join("\n");
+  const tokenGroup = (group) => Object.entries(group ?? {}).map(([k, v]) => `\`${k}\` = ${v}`).join(", ");
+  const tokenSection = ir.tokens
+    ? `\n## Theme tokens (non-color)\n\n- theme: ${tokenGroup(ir.tokens.theme) || "(none)"}\n- light: ${tokenGroup(ir.tokens.light) || "(none)"}\n- dark: ${tokenGroup(ir.tokens.dark) || "(none)"}\n`
+    : "";
   const list = (items) => (items?.length ? items.map((i) => `- ${i}`).join("\n") : "- (none)");
   return `${HEADER("<!--")}-->
 
@@ -655,15 +772,20 @@ ${space}
 ## Fonts
 
 ${fonts || "- (none)"}
-
+${fontFiles ? `\nBundled files (imported by \`fonts.generated.ts\` at the app entry):\n\n${fontFiles}\n` : ""}${tokenSection}
 ## Type ramp
 
 ${Object.entries(ir.type ?? {})
   .map(([name, style]) => {
     const used = analysis?.artifacts.typography.usages.filter((use) => {
-      return use.size === style.size && use.weight === style.weight && use.lineHeight === style.lineHeight;
+      return (
+        use.size === style.size &&
+        use.weight === style.weight &&
+        use.lineHeight === style.lineHeight &&
+        Math.abs((trackingPoints(use.letterSpacing, use.size) ?? 0) - (style.letterSpacing ?? 0)) <= 0.05
+      );
     }).length ?? 0;
-    return `- **${name}** — ${style.size}px / ${style.weight} / ${style.lineHeight ?? "natural"} → \`${style.className}\` (${used} layer${used === 1 ? "" : "s"})`;
+    return `- **${name}** — ${style.size}px / ${style.weight} / ${style.lineHeight ?? "natural"}${style.letterSpacing == null ? "" : ` / ${style.letterSpacing}pt tracking`} → \`${style.className}\`; apply \`${JSON.stringify(style.style)}\` (${used} layer${used === 1 ? "" : "s"})`;
   })
   .join("\n") || "- (none)"}
 
@@ -726,18 +848,23 @@ ${list(ir.effects.forbidden)}
 
 ## Components
 
-${(contract.components ?? []).map((c) => `- **${c.elyx}** (\`${c.file}\`) -> \`${c.impl}\`; variants: ${c.variants.map((v) => `\`${v}\``).join(", ")}`).join("\n") || "- (none)"}
+${(contract.components ?? []).map((c) => `- **${c.elyx}** (${c.file ? `\`${c.file}\`` : "code component"}) → ${c.package ? `package \`${c.package}\`, export \`${c.export ?? c.elyx}\`` : `\`${c.impl}\``}${c.variantProps ? `; props ${JSON.stringify(c.variantProps)}` : ""}; variants: ${(c.variants ?? []).map((v) => `\`${v}\``).join(", ") || "(base)"}`).join("\n") || "- (none)"}
+
+Implementation paths resolve against the app dir (\`appDir\`, else the parent of the first \`outputs.nshTheme\` entry); a \`./\` prefix resolves against the repository root. For a package component, the app's \`nsh.json\` must list the package in \`dependencies\` and \`export\` names its symbol; its variants map to props through \`variantProps\`.
 `;
 }
 
 function emitRegistry(contract, elyxVariants) {
   const components = (contract.components ?? []).map((component) => ({
     elyx: component.elyx,
-    file: component.file,
-    impl: component.impl,
+    file: component.file ?? null,
+    impl: component.impl ?? null,
+    package: component.package ?? null,
+    export: component.export ?? null,
     library: component.library ?? null,
-    variants: elyxVariants.get(component.elyx) ?? component.variants,
-    declared: component.variants,
+    variantProps: component.variantProps ?? null,
+    variants: elyxVariants.get(component.elyx) ?? component.variants ?? [],
+    declared: component.variants ?? [],
   }));
   return `${JSON.stringify({ schema: 1, generatedBy: MARK, generator: GENERATOR, components }, null, 2)}\n`;
 }
@@ -767,9 +894,10 @@ function emitNshTheme(nshJson, ir, contract) {
         radius: `${ir.radius.base}px`,
         ...(ir.radius.sm !== undefined ? { "radius-sm": `${ir.radius.sm}px` } : {}),
         ...(ir.radius.lg !== undefined ? { "radius-lg": `${ir.radius.lg}px` } : {}),
+        ...(ir.tokens?.theme ?? {}),
       },
-      light: Object.fromEntries(Object.entries(ir.colors).map(([role, v]) => [role, v.light])),
-      dark: Object.fromEntries(Object.entries(ir.colors).map(([role, v]) => [role, v.dark])),
+      light: { ...Object.fromEntries(Object.entries(ir.colors).map(([role, v]) => [role, v.light])), ...(ir.tokens?.light ?? {}) },
+      dark: { ...Object.fromEntries(Object.entries(ir.colors).map(([role, v]) => [role, v.dark])), ...(ir.tokens?.dark ?? {}) },
     },
   };
   const next = { ...nshJson, theme };
@@ -806,7 +934,7 @@ function analyzeProject(root, contract, ir) {
     checkTypography(screen, tables, ir, errors);
     checkLayout(screen, contract, scale, errors);
     checkEffects(screen, tables, ir, colorCss, errors, warnings);
-    checkInstances(screen, contract, projectDir, errors, warnings);
+    checkInstances(screen, contract, projectDir, errors, warnings, root);
     for (const asset of checkAssets(screen, projectDir, errors)) assetFiles.add(asset);
     screens.push(screen);
   }
@@ -984,6 +1112,11 @@ function plan(root) {
   const tsPath = contract.outputs.ts ? out("ts") : null;
   if (tsPath && fs.existsSync(path.dirname(tsPath))) add("ts", emitTS(ir));
 
+  const fontsPath = tsPath ? path.join(path.dirname(tsPath), "fonts.generated.ts") : null;
+  if (fontsPath && ir.fontFiles?.length) {
+    files.push({ key: "fonts", path: rel(root, fontsPath), content: emitFonts(root, contract, ir, fontsPath), full: fontsPath });
+  }
+
   const rustPath = contract.outputs.rust ? out("rust") : null;
   if (rustPath && fs.existsSync(path.dirname(rustPath))) add("rust", emitRust(ir));
 
@@ -1001,13 +1134,17 @@ function plan(root) {
 function collectElyxVariants(projectDir, contract) {
   const variants = new Map();
   for (const component of contract.components ?? []) {
+    // Code components (`file: *.tsx`) and package components have no `.elyx` source:
+    // their variants come from the registry entry itself.
+    if (!component.file || /\.(tsx?|jsx?)$/.test(component.file)) continue;
     const file = path.join(projectDir, component.file);
     if (!fs.existsSync(file)) continue;
     const source = fs.readFileSync(file, "utf8");
     const found = new Set();
     const declared = source.match(/@variants\(([^)]*)\)/s);
     if (declared) for (const name of declared[1].split(",")) if (name.trim()) found.add(name.trim());
-    for (const match of source.matchAll(/^([A-Za-z_][\w]*)\s*=\s*frame\s*:/gm)) found.add(match[1]);
+    // Derived variants may be exported (`export cardDanger = frame : card { ... }`).
+    for (const match of source.matchAll(/^(?:export\s+)?([A-Za-z_][\w]*)\s*=\s*frame\s*:/gm)) found.add(match[1]);
     variants.set(component.elyx, [...found].sort());
   }
   return variants;
@@ -1047,27 +1184,63 @@ function policyChecks(planned) {
   for (const name of unmapped) warnings.push(`Elyx color token "${name}" is not mapped to a role; add it to theme.colorRoles or delete it`);
 
 
-  // Components: Elyx side and implementation side.
+  // Components: Elyx side (or package) and implementation side.
   for (const component of contract.components ?? []) {
-    const file = path.join(projectDir, component.file);
-    if (!fs.existsSync(file)) {
-      errors.push(`component "${component.elyx}" is registered but ${component.file} does not exist`);
-      continue;
-    }
-    const found = collectElyxVariants(projectDir, { components: [component] }).get(component.elyx) ?? [];
-    for (const variant of component.variants ?? []) {
-      if (!found.includes(variant)) errors.push(`component "${component.elyx}" has no variant "${variant}" in ${component.file}`);
-    }
-    const extra = found.filter((v) => !(component.variants ?? []).includes(v) && v !== "base");
-    if (extra.length) warnings.push(`component "${component.elyx}" has variants not in the registry: ${extra.join(", ")}`);
+    const codeComponent = /\.(tsx?|jsx?)$/.test(component.file ?? "");
+    const exportName = component.export ?? component.elyx;
+    const appDirRel = componentAppDir(contract, component);
+    const appDir = path.resolve(root, appDirRel);
+    const appJsonPath = path.join(appDir, "nsh.json");
 
-    const impl = path.resolve(root, "app", component.impl);
-    if (!fs.existsSync(impl)) {
-      errors.push(`component "${component.elyx}" points at ${posix(path.join("app", component.impl))}, which does not exist`);
-    } else {
-      const source = fs.readFileSync(impl, "utf8");
-      const exported = new RegExp(`export\\s+(?:function|const)\\s+${component.elyx}\\b`).test(source);
-      if (!exported) errors.push(`${posix(path.join("app", component.impl))} does not export ${component.elyx}`);
+    if (component.package) {
+      const dependencies = fs.existsSync(appJsonPath) ? (readJson(appJsonPath).dependencies ?? {}) : {};
+      if (!dependencies[component.package]) {
+        errors.push(`component "${component.elyx}" uses package "${component.package}", which ${rel(root, appJsonPath)} does not list in dependencies`);
+      } else {
+        const types = packageTypeFiles(appDir, component.package);
+        if (!types) {
+          warnings.push(`no .nsh/types declarations for "${component.package}"; cannot verify that it exports ${exportName}`);
+        } else {
+          const source = types.map((file) => fs.readFileSync(file, "utf8")).join("\n");
+          if (!exportsSymbol(source, exportName)) {
+            errors.push(`${rel(root, appJsonPath)} declares "${component.package}", whose declarations do not export ${exportName}`);
+          }
+        }
+      }
+    }
+
+    if (!codeComponent && component.file) {
+      const file = path.join(projectDir, component.file);
+      if (!fs.existsSync(file)) {
+        errors.push(`component "${component.elyx}" is registered but ${component.file} does not exist`);
+        continue;
+      }
+      const found = collectElyxVariants(projectDir, { components: [component] }).get(component.elyx) ?? [];
+      for (const variant of component.variants ?? []) {
+        if (!found.includes(variant)) errors.push(`component "${component.elyx}" has no variant "${variant}" in ${component.file}`);
+      }
+      const extra = found.filter((v) => !(component.variants ?? []).includes(v) && v !== "base");
+      if (extra.length) warnings.push(`component "${component.elyx}" has variants not in the registry: ${extra.join(", ")}`);
+    }
+
+    const impl = componentImplPath(root, contract, component);
+    if (impl) {
+      const shown = posix(path.relative(root, impl));
+      if (!fs.existsSync(impl)) {
+        errors.push(`component "${component.elyx}" points at ${shown}, which does not exist`);
+      } else if (!exportsSymbol(fs.readFileSync(impl, "utf8"), exportName)) {
+        errors.push(`${shown} does not export ${exportName}`);
+      }
+    } else if (!component.package) {
+      errors.push(`component "${component.elyx}" has no impl or package to resolve`);
+    }
+  }
+
+  // Bundled font files are part of the contract: a missing file is a runtime fallback.
+  const fontAppDir = path.resolve(root, contract.appDir ?? defaultAppDir(contract));
+  for (const file of planned.ir.fontFiles ?? []) {
+    if (!fs.existsSync(path.resolve(fontAppDir, file.path))) {
+      errors.push(`font file "${file.path}" does not exist in ${rel(root, fontAppDir)}`);
     }
   }
 
@@ -1091,20 +1264,47 @@ function policyChecks(planned) {
 
 const UTILITY_PREFIXES = ["bg", "text", "border", "ring", "fill", "stroke", "outline", "from", "to", "via", "divide", "accent", "caret", "decoration", "shadow"];
 
+/**
+ * The directories reference checks scan: every configured NSH app (appDir plus
+ * `outputs.nshTheme` parents) and the Rust app when the contract or the tree has one.
+ * A missing directory is skipped, never an error.
+ */
+function sourceRoots(root, contract) {
+  const dirs = new Set([defaultAppDir(contract)]);
+  for (const target of [].concat(contract.outputs?.nshTheme ?? [])) {
+    const parent = path.posix.dirname(String(target).replace(/\\/g, "/"));
+    if (parent && parent !== ".") dirs.add(parent);
+  }
+  for (const component of contract.components ?? []) {
+    if (component.appDir) dirs.add(component.appDir);
+  }
+  const rust = contract.rustAppDir ?? "app-rs";
+  const existing = [...dirs].filter((dir) => fs.existsSync(path.resolve(root, dir)));
+  if (fs.existsSync(path.resolve(root, rust))) existing.push(rust);
+  return [...new Set(existing.map((dir) => path.resolve(root, dir)))];
+}
+
 function referenceChecks(planned) {
   const { root, contract, ir } = planned;
   const roles = new Set([
     ...Object.keys(ir.colors),
     ...Object.keys(ir.fonts ?? {}),
+    ...Object.keys(ir.tokens?.theme ?? {}),
+    ...Object.keys(ir.tokens?.light ?? {}),
+    ...Object.keys(ir.tokens?.dark ?? {}),
     "radius",
     ...Object.keys(ir.radius).filter((k) => k !== "base").map((k) => `radius-${k}`),
   ]);
   const tailwind = new Set(contract.tailwindWords ?? []);
   const errors = [];
-  const sources = [
-    ...walk(path.join(root, "app"), (f) => /\.(tsx?|jsx?)$/.test(f) && !f.endsWith(".d.ts")),
-    ...walk(path.join(root, "app-rs"), (f) => f.endsWith(".rs")),
-  ];
+  // Generated modules are derived from the contract; scanning them only re-reads its own names.
+  const generated = new Set((planned.files ?? []).map((file) => path.resolve(file.full)));
+  const sources = sourceRoots(root, contract)
+    .flatMap((dir) => [
+      ...walk(dir, (f) => /\.(tsx?|jsx?)$/.test(f) && !f.endsWith(".d.ts")),
+      ...walk(dir, (f) => f.endsWith(".rs")),
+    ])
+    .filter((file) => !generated.has(path.resolve(file)));
 
   const utility = new RegExp(`\\b(?:${UTILITY_PREFIXES.join("|")})-([a-z][a-z0-9]*(?:-[a-z0-9]+)*)`, "g");
   const tokenCall = /token\(\s*["']([^"']+)["']\s*\)/g;
@@ -1246,14 +1446,18 @@ function cmdInit(args) {
   if (hasApp) {
     targets.push(`${app}/nsh.json`);
     contract.outputs.ts = `${app}/src/theme.generated.ts`;
+    contract.appDir = posix(app);
   } else {
     delete contract.outputs.ts;
+    delete contract.appDir;
   }
   if (hasRust) {
     targets.push(`${rust}/nsh.json`);
     contract.outputs.rust = `${rust}/src/theme_generated.rs`;
+    contract.rustAppDir = posix(rust);
   } else {
     delete contract.outputs.rust;
+    delete contract.rustAppDir;
   }
   contract.outputs.nshTheme = targets;
 
@@ -1394,11 +1598,13 @@ function cmdExplain(planned, role) {
 }
 
 function usages(planned, role) {
-  const { root } = planned;
+  const { root, contract } = planned;
   const sources = [
-    ...walk(path.join(root, "app"), (f) => /\.(tsx?|jsx?)$/.test(f) && !f.endsWith(".d.ts")),
-    ...walk(path.join(root, "app-rs"), (f) => f.endsWith(".rs")),
-    ...walk(path.resolve(root, planned.contract.elyx.project), (f) => f.endsWith(".elyx")),
+    ...sourceRoots(root, contract).flatMap((dir) => [
+      ...walk(dir, (f) => /\.(tsx?|jsx?)$/.test(f) && !f.endsWith(".d.ts")),
+      ...walk(dir, (f) => f.endsWith(".rs")),
+    ]),
+    ...walk(path.resolve(root, contract.elyx.project), (f) => f.endsWith(".elyx")),
   ];
   const needle = new RegExp(`(?:^|[^a-z0-9-])(?:[a-z]+-)?${role.replace(/-/g, "\\-")}(?:[^a-z0-9-]|$)`);
   return sources

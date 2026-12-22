@@ -289,7 +289,7 @@ test("a type preset may declare a natural line height", () => {
   assert.equal(ir.type.caption.lineHeight, 1.5);
 
   const ts = read(dir, "app/src/theme.generated.ts");
-  assert.match(ts, /"natural": \{ size: 14, weight: 400, lineHeight: null, className: "text-\[14px\] font-normal" \},/);
+  assert.match(ts, /"natural": \{ size: 14, weight: 400, lineHeight: null, letterSpacing: null, style: \{"fontSize":14,"fontWeight":400\}, className: "text-\[14px\] font-normal" \},/);
   const rust = read(dir, "app-rs/src/theme_generated.rs");
   assert.match(rust, /pub const TEXT_NATURAL_PX: f32 = 14\.0;/);
   assert.doesNotMatch(rust, /TEXT_NATURAL_LINE_HEIGHT/);

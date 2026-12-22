@@ -53,13 +53,18 @@ Read this before designing a screen or implementing one.
 - `font-sans`: Inter
 - `font-mono`: Menlo
 
+Bundled files (imported by `fonts.generated.ts` at the app entry):
+
+- `assets/fonts/Inter-Regular.woff2` — weight 400 (`font-sans`)
+- `assets/fonts/Inter-SemiBold.woff2` — weight 600 (`font-sans`)
+
 ## Type ramp
 
-- **display** — 28px / 600 / 1.2 → `text-[28px] font-semibold leading-[1.2]` (1 layer)
-- **title** — 16px / 600 / 1.4 → `text-[16px] font-semibold leading-[1.4]` (2 layers)
-- **body** — 14px / 400 / 1.5 → `text-[14px] font-normal leading-[1.5]` (3 layers)
-- **label** — 14px / 600 / 1.5 → `text-[14px] font-semibold leading-[1.5]` (6 layers)
-- **caption** — 14px / 400 / 1.5 → `text-[14px] font-normal leading-[1.5]` (3 layers)
+- **display** — 28px / 600 / 1.2 → `text-[28px] font-semibold leading-[1.2]`; apply `{"fontSize":28,"fontWeight":600,"lineHeight":1.2}` (1 layer)
+- **title** — 16px / 600 / 1.4 → `text-[16px] font-semibold leading-[1.4]`; apply `{"fontSize":16,"fontWeight":600,"lineHeight":1.4}` (2 layers)
+- **body** — 14px / 400 / 1.5 → `text-[14px] font-normal leading-[1.5]`; apply `{"fontSize":14,"fontWeight":400,"lineHeight":1.5}` (3 layers)
+- **label** — 14px / 600 / 1.5 → `text-[14px] font-semibold leading-[1.5]`; apply `{"fontSize":14,"fontWeight":600,"lineHeight":1.5}` (6 layers)
+- **caption** — 14px / 400 / 1.5 → `text-[14px] font-normal leading-[1.5]`; apply `{"fontSize":14,"fontWeight":400,"lineHeight":1.5}` (3 layers)
 
 A text layer must match one of these; `check` fails on any other size, weight or line height.
 
@@ -154,5 +159,7 @@ Shadow presets: `card` (y 6, blur 18, shadow).
 
 ## Components
 
-- **Button** (`components/Button.elyx`) -> `src/ui/button.tsx`; variants: `primary`, `secondary`, `ghost`, `danger`
-- **Card** (`components/Card.elyx`) -> `src/ui/card.tsx`; variants: 
+- **Button** (`components/Button.elyx`) → `src/ui/button.tsx`; variants: `primary`, `secondary`, `ghost`, `danger`
+- **Card** (`components/Card.elyx`) → `src/ui/card.tsx`; variants: (base)
+
+Implementation paths resolve against the app dir (`appDir`, else the parent of the first `outputs.nshTheme` entry); a `./` prefix resolves against the repository root. For a package component, the app's `nsh.json` must list the package in `dependencies` and `export` names its symbol; its variants map to props through `variantProps`.

@@ -200,22 +200,38 @@ export function buildContractTables(contract) {
 
 /* ------------------------------------------------------------------ checks */
 
+/**
+ * Tracking in NSH points. Elyx writes `9%` (of the font size), `1.2px` or a number;
+ * the contract's own presets resolve to points so the two can be compared.
+ */
+export function trackingPoints(value, size) {
+  if (value == null) return null;
+  if (typeof value === "number") return value;
+  const text = String(value).trim();
+  if (!text) return null;
+  const amount = parseFloat(text);
+  if (!Number.isFinite(amount)) return null;
+  if (text.endsWith("%")) return (amount * size) / 100;
+  if (text.endsWith("em")) return amount * size;
+  return amount;
+}
+
 export function checkTypography(screen, tables, ir, errors) {
   const entries = Object.entries(ir.type ?? {});
   for (const use of screen.text) {
-    if (use.letterSpacing && use.letterSpacing !== "0%" && use.letterSpacing !== "0") {
-      errors.push(`${screen.file}: "${use.content}" has letter spacing ${use.letterSpacing}; tracking is not in the contract`);
-    }
+    const tracking = trackingPoints(use.letterSpacing, use.size) ?? 0;
     const match = entries.find(([, style]) => {
       return (
         near(style.size, use.size, 0.01) &&
         style.weight === use.weight &&
-        (use.lineHeight == null ? style.lineHeight == null : near(style.lineHeight, use.lineHeight, 0.02))
+        (use.lineHeight == null ? style.lineHeight == null : near(style.lineHeight, use.lineHeight, 0.02)) &&
+        near(style.letterSpacing ?? 0, tracking, 0.05)
       );
     });
     if (!match) {
+      const trackingNote = tracking ? ` / ${round(tracking)}pt tracking` : "";
       errors.push(
-        `${screen.file}: "${use.content}" (${use.ref}) uses ${use.size}px / ${use.weight} / ${use.lineHeight ?? "natural"}, which is not a declared text style`,
+        `${screen.file}: "${use.content}" (${use.ref}) uses ${use.size}px / ${use.weight} / ${use.lineHeight ?? "natural"}${trackingNote}, which is not a declared text style`,
       );
     }
   }
@@ -282,7 +298,59 @@ export function checkEffects(screen, tables, ir, colorCss, errors, warnings) {
   }
 }
 
-export function checkInstances(screen, contract, projectDir, errors, warnings) {
+const escapeRegExp = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Is `name` exported by a TS/JS module (named, default-named, or re-exported)? */
+export function exportsSymbol(source, name) {
+  const escaped = escapeRegExp(name);
+  const declaration = new RegExp(`export\\s+(?:default\\s+)?(?:declare\\s+)?(?:async\\s+)?(?:function|const|let|var|class)\\s+${escaped}\\b`);
+  const reExport = new RegExp(`export\\s*\\{[^}]*\\b${escaped}\\b`);
+  return declaration.test(source) || reExport.test(source);
+}
+
+/** The NSH app directory a component resolves against when the contract does not name one. */
+export function defaultAppDir(contract) {
+  if (contract.appDir) return contract.appDir;
+  const targets = [].concat(contract.outputs?.nshTheme ?? []);
+  if (targets.length) {
+    const parent = path.posix.dirname(String(targets[0]).replace(/\\/g, "/"));
+    if (parent && parent !== ".") return parent;
+  }
+  return "app";
+}
+
+export function componentAppDir(contract, component) {
+  return component?.appDir ?? defaultAppDir(contract);
+}
+
+/** `impl` is app-dir relative by default; `./...` and absolute paths are root/absolute. */
+export function componentImplPath(root, contract, component) {
+  if (!component?.impl) return null;
+  if (path.isAbsolute(component.impl)) return component.impl;
+  if (component.impl.startsWith("./")) return path.resolve(root, component.impl);
+  return path.resolve(root, componentAppDir(contract, component), component.impl);
+}
+
+/** Every file under `dir` whose path passes `filter`; a missing dir yields nothing. */
+function walkFiles(dir, filter, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkFiles(full, filter, out);
+    else if (filter(full)) out.push(full);
+  }
+  return out;
+}
+
+/** `.nsh/types` declarations for an installed package, if the app has generated them. */
+export function packageTypeFiles(appDir, packageName) {
+  const dir = path.join(appDir, ".nsh", "types", ...String(packageName).split("/"));
+  if (!fs.existsSync(dir)) return null;
+  const files = walkFiles(dir, (file) => file.endsWith(".d.ts"));
+  return files.length ? files : null;
+}
+
+export function checkInstances(screen, contract, projectDir, errors, warnings, root = path.dirname(projectDir)) {
   const real = (p) => {
     try {
       return fs.realpathSync(p);
@@ -290,13 +358,24 @@ export function checkInstances(screen, contract, projectDir, errors, warnings) {
       return path.normalize(p);
     }
   };
-  const registry = new Map((contract.components ?? []).map((c) => [real(path.join(projectDir, c.file)), c]));
+  // A registered component answers to its Elyx file and to its TSX implementation,
+  // so an Elyx code component instance resolves like a `.elyx` one.
+  const registry = new Map();
+  for (const component of contract.components ?? []) {
+    if (component.file) registry.set(real(path.join(projectDir, component.file)), component);
+    const impl = componentImplPath(root, contract, component);
+    if (impl) registry.set(real(impl), component);
+  }
   for (const instance of screen.instances) {
     const file = real(instance.file ?? "");
     const component = registry.get(file);
     if (!component) {
       errors.push(`${screen.file}: "${instance.ref}" instantiates ${path.relative(projectDir, file)}, which is not in the component registry`);
       continue;
+    }
+    const symbol = component.export ?? component.elyx;
+    if (instance.symbol && instance.symbol !== symbol && instance.symbol !== component.elyx && instance.symbol !== "base") {
+      warnings.push(`${screen.file}: "${instance.ref}" instantiates ${instance.symbol} from ${component.elyx}, which maps to ${symbol}`);
     }
     if (instance.variant && !component.variants.includes(instance.variant) && instance.variant !== "base") {
       errors.push(`${screen.file}: "${instance.ref}" uses variant "${instance.variant}" of ${component.elyx}, which the registry does not declare`);
@@ -346,6 +425,34 @@ export function checkFlows(flows, projectDir, errors) {
 
 /* ------------------------------------------------------------------ NSH snippets */
 
+/**
+ * A linear gradient's CSS angle from its endpoint vector, clockwise from top.
+ * `(0,.5) -> (1,.5)` is 90deg; `(0,0) -> (0,1)` is 180deg.
+ */
+function gradientAngle(gradient) {
+  const { from, to } = gradient;
+  if (from && to) {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    if (dx !== 0 || dy !== 0) return round((((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360));
+  }
+  return round(gradient.angle ?? 180);
+}
+
+/** A valid CSS gradient header: linear from the angle, radial from the centre point. */
+function gradientHeader(gradient) {
+  const kind = gradient.gradient ?? "linear";
+  if (kind === "radial") {
+    const from = gradient.from ?? { x: 0.5, y: 0.5 };
+    return `radial-gradient(ellipse at ${round((from.x ?? 0.5) * 100)}% ${round((from.y ?? 0.5) * 100)}%`;
+  }
+  if (kind === "conic") {
+    const from = gradient.from ?? { x: 0.5, y: 0.5 };
+    return `conic-gradient(from ${gradientAngle(gradient)}deg at ${round((from.x ?? 0.5) * 100)}% ${round((from.y ?? 0.5) * 100)}%`;
+  }
+  return `linear-gradient(${gradientAngle(gradient)}deg`;
+}
+
 /** The `style` an NSH view needs to draw what the layer draws. */
 export function nshStyle(layer, colorCss) {
   const style = {};
@@ -357,7 +464,7 @@ export function nshStyle(layer, colorCss) {
       .filter((stop) => colorOf(stop.color))
       .map((stop) => `${colorCss(colorOf(stop.color))} ${round((stop.position ?? 0) * 100)}%`)
       .join(", ");
-    style.backgroundImage = `${gradient.gradient ?? "linear"}-gradient(${round(gradient.angle ?? 180)}deg, ${stops})`;
+    style.backgroundImage = `${gradientHeader(gradient)}, ${stops})`;
   }
   if (layer.cornerRadius) {
     const radius = lengthOf(layer.cornerRadius);
@@ -371,7 +478,11 @@ export function nshStyle(layer, colorCss) {
   }
   if (layer.shadows.length) {
     style.boxShadow = layer.shadows
-      .map((s) => `${s.offsetX ?? 0}px ${s.offsetY ?? 0}px ${s.blur ?? 0}px ${s.spread ?? 0}px ${colorCss(colorOf(s.color) ?? "#00000080")}`)
+      .map((s) => {
+        // NSH follows CSS: only `inset` draws the inner shadow Elyx calls `type: "inner"`.
+        const inset = s.type === "inner" || s.inset === true ? "inset " : "";
+        return `${inset}${s.offsetX ?? 0}px ${s.offsetY ?? 0}px ${s.blur ?? 0}px ${s.spread ?? 0}px ${colorCss(colorOf(s.color) ?? "#00000080")}`;
+      })
       .join(", ");
   }
   const filters = [];

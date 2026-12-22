@@ -10,7 +10,10 @@
       "elyx": "Button",
       "file": "components/Button.elyx",
       "impl": "src/ui/button.tsx",
+      "package": null,
+      "export": null,
       "library": "app",
+      "variantProps": null,
       "variants": [
         "danger",
         "ghost",
@@ -28,7 +31,10 @@
       "elyx": "Card",
       "file": "components/Card.elyx",
       "impl": "src/ui/card.tsx",
+      "package": null,
+      "export": null,
       "library": "app",
+      "variantProps": null,
       "variants": [],
       "declared": []
     }

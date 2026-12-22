@@ -180,6 +180,18 @@
       "library": "app"
     }
   ],
+  "fontFiles": [
+    {
+      "path": "assets/fonts/Inter-Regular.woff2",
+      "weight": 400,
+      "role": "font-sans"
+    },
+    {
+      "path": "assets/fonts/Inter-SemiBold.woff2",
+      "weight": 600,
+      "role": "font-sans"
+    }
+  ],
   "effects": {
     "allowed": [
       "fill (solid, linear/radial/conic gradient, image)",
