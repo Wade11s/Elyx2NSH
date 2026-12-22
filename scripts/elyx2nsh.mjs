@@ -402,7 +402,7 @@ function resolveColorAliases(records, colors, problems, baseAppearance) {
 
 /* ------------------------------------------------------------------ IR */
 
-function buildIR(root, contract, tokens, elyxVersion) {
+function buildIR(root, contract, tokens) {
   const warnings = [];
   const roles = contract.theme.colorRoles;
 
@@ -473,7 +473,6 @@ function buildIR(root, contract, tokens, elyxVersion) {
     generatedBy: MARK,
     generator: GENERATOR,
     source: {
-      elyx: elyxVersion,
       tokens: contract.elyx.tokenFiles,
       hash: sha256(canonical({ colors, radius, space, fonts, type })),
     },
@@ -514,7 +513,7 @@ function emitTS(ir) {
   const type = Object.entries(ir.type ?? {})
     .map(([k, v]) => `    ${JSON.stringify(k)}: { size: ${v.size}, weight: ${v.weight}, lineHeight: ${v.lineHeight == null ? "null" : v.lineHeight}, className: ${JSON.stringify(v.className)} },`)
     .join("\n");
-  return `${HEADER("//")}// Source: design/contract.json + design/tokens/*.elyx (elyx ${ir.source.elyx})
+  return `${HEADER("//")}// Source: design/contract.json + design/tokens/*.elyx (hash ${ir.source.hash.slice(0, 12)})
 import { token } from "nsh";
 
 export const theme = {
@@ -572,7 +571,7 @@ function emitRust(ir) {
       ...(v.lineHeight == null ? [] : [`pub const TEXT_${SCREAMING(k)}_LINE_HEIGHT: f32 = ${v.lineHeight.toFixed(2)};`]),
     ])
     .join("\n");
-  return `${HEADER("//")}// Source: design/contract.json + design/tokens/*.elyx (elyx ${ir.source.elyx})
+  return `${HEADER("//")}// Source: design/contract.json + design/tokens/*.elyx (hash ${ir.source.hash.slice(0, 12)})
 // Colors are 0xRRGGBBAA.
 #![allow(dead_code)]
 
@@ -607,7 +606,7 @@ function emitCSS(ir) {
   const type = Object.entries(ir.type ?? {})
     .map(([k, v]) => `  --text-${k}-size: ${v.size}px; --text-${k}-line-height: ${v.lineHeight == null ? "normal" : v.lineHeight}; --text-${k}-weight: ${v.weight};`)
     .join("\n");
-  return `${HEADER("/*")}   Source: design/tokens/*.elyx (elyx ${ir.source.elyx}) */
+  return `${HEADER("/*")}   Source: design/tokens/*.elyx (hash ${ir.source.hash.slice(0, 12)}) */
 
 :root {
 ${block("light")}
@@ -635,7 +634,7 @@ function emitDesignDoc(ir, contract, analysis) {
 
 # Design contract
 
-Generated from \`design/contract.json\` and \`design/tokens/*.elyx\` (elyx ${ir.source.elyx}).
+Generated from \`design/contract.json\` and \`design/tokens/*.elyx\` (hash ${ir.source.hash.slice(0, 12)}).
 Read this before designing a screen or implementing one.
 
 ## Colors
@@ -748,7 +747,6 @@ function emitManifest(ir, files) {
       schema: 1,
       generatedBy: MARK,
       generator: GENERATOR,
-      elyx: ir.source.elyx,
       hash: ir.source.hash,
       files: files.map((f) => ({ path: f.path, sha256: sha256(f.content) })),
     },
@@ -940,7 +938,7 @@ function plan(root) {
   if (!elyxVersion) throw env("elyx is not on PATH (npm install -g @elyx-design/cli)");
 
   const tokens = loadTokens(root, contract);
-  const built = buildIR(root, contract, tokens, elyxVersion);
+  const built = buildIR(root, contract, tokens);
   const { ir, warnings, unmapped } = built;
 
   const out = (key) => {

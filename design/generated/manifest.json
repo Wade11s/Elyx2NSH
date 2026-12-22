@@ -5,20 +5,19 @@
     "name": "design",
     "version": "1.0.0"
   },
-  "elyx": "1.0.2",
   "hash": "73e11984f66205715660ae02f5ac5f11ffaf69300063aa438fcfe8a8ad49f0b0",
   "files": [
     {
       "path": "design/generated/theme.json",
-      "sha256": "243fc830921c50852e02c28887f086b153869bcb65cdb6074c476ad298104ed6"
+      "sha256": "b7796b161b81e301dc1c2f8eb9e2e0a261de88742fd042008de6f691d827997c"
     },
     {
       "path": "design/generated/tokens.css",
-      "sha256": "45a80696e33365f167e3735c9302518070f37d01c77ef4c9044bf22808f69375"
+      "sha256": "668267b7eb179bd04bc665d1d4fef75f6cf0e63f0263197cfc548b7b2c472f9f"
     },
     {
       "path": "design/generated/DESIGN.generated.md",
-      "sha256": "15c010435a485843edbbc8f40297120597bace9f0e6b304179b866a8f35bef16"
+      "sha256": "6d61fe9fe4366bfb39fb466ba7dad9d7d354939b5005b29546addd54366c3b4d"
     },
     {
       "path": "design/generated/typography.json",
@@ -58,11 +57,11 @@
     },
     {
       "path": "app/src/theme.generated.ts",
-      "sha256": "16fc8c3097b091a6d449259fab0a714bb4b2af6021bd40cd97fa7ad2d56ce0fb"
+      "sha256": "03842dd7e8945cdb5ebf563b0d6b721041f4f5c31dd8bcee83110b9c99d1b1d5"
     },
     {
       "path": "app-rs/src/theme_generated.rs",
-      "sha256": "f45fb032b4fc389401743acc1d338453340d00c4f718d80e46114b66548afa0c"
+      "sha256": "601cee56f6c7120681152562eb79c5d5257f103ba599bb17dc9c3b91f585e96a"
     },
     {
       "path": "design/generated/registry.json",
